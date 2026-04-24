@@ -2,7 +2,9 @@ import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthModule } from './modules/auth/auth.module';
+import { CasinoModule } from './modules/casino/casino.module';
 import { CategoriesModule } from './modules/categories/categories.module';
+import { CasinoTransaction } from './modules/database/entities/casino-transaction.entity';
 import { ChineseDictionaryModule } from './modules/chinese-dictionary/chinese-dictionary.module';
 import { Category } from './modules/database/entities/category.entity';
 import { DailyStat } from './modules/database/entities/daily-stat.entity';
@@ -25,7 +27,7 @@ const getTypeOrmConfig = () => {
       username: decodeURIComponent(parsed.username),
       password: decodeURIComponent(parsed.password || ''),
       database: parsed.pathname.replace('/', ''),
-      entities: [User, Category, VocabularyWord, ReviewEvent, DailyStat],
+      entities: [User, Category, VocabularyWord, ReviewEvent, DailyStat, CasinoTransaction],
       synchronize: true,
     };
   }
@@ -37,7 +39,7 @@ const getTypeOrmConfig = () => {
     username: 'postgres',
     password: 'postgres',
     database: 'chinois',
-    entities: [User, Category, VocabularyWord, ReviewEvent, DailyStat],
+    entities: [User, Category, VocabularyWord, ReviewEvent, DailyStat, CasinoTransaction],
     synchronize: true,
   };
 };
@@ -53,6 +55,7 @@ const getTypeOrmConfig = () => {
     VocabularyModule,
     ReviewModule,
     StatsModule,
+    CasinoModule,
   ],
 })
 export class AppModule {}

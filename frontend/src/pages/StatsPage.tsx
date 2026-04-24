@@ -10,6 +10,10 @@ export function StatsPage() {
       <p>Daily points: {stats.dailyPoints}</p>
       <p>Reviewed cards today: {stats.reviewedCardsToday}</p>
       <p>Correct answers today: {stats.correctAnswersToday}</p>
+      <p>Weekly reviews: {stats.weeklyReviewCount}</p>
+      <p>Weekly accuracy: {stats.weeklyAccuracy}%</p>
+      <p>Casino chips net: {stats.chipsNet}</p>
+      <p>Casino dollars net: {stats.dollarsNet}</p>
     </div>
   )
 }

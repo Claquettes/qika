@@ -23,6 +23,11 @@ describe('ChineseDictionaryService', () => {
     expect(results.some((r) => r.simplified === '老师')).toBe(true);
   });
 
+  it('searches by French meaning', () => {
+    const results = service.suggest('professeur');
+    expect(results.some((r) => r.simplified === '老师')).toBe(true);
+  });
+
   it('returns empty array when no match exists', () => {
     expect(service.suggest('non-existing-word')).toEqual([]);
   });

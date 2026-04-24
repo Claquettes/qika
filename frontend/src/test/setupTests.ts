@@ -1,8 +1,23 @@
 import '@testing-library/jest-dom';
 import 'whatwg-fetch';
-import { TextDecoder, TextEncoder } from 'util';
 
-Object.assign(global, { TextEncoder, TextDecoder });
+if (!(globalThis as any).TextEncoder) {
+  class MockTextEncoder {
+    encode(input?: string) {
+      return new Uint8Array((input ?? '').split('').map((char) => char.charCodeAt(0)));
+    }
+  }
+  ;(globalThis as any).TextEncoder = MockTextEncoder
+}
+
+if (!(globalThis as any).TextDecoder) {
+  class MockTextDecoder {
+    decode() {
+      return ''
+    }
+  }
+  ;(globalThis as any).TextDecoder = MockTextDecoder
+}
 
 class MockSpeechSynthesisUtterance {
   text: string;
@@ -13,4 +28,4 @@ class MockSpeechSynthesisUtterance {
   }
 }
 
-(global as any).SpeechSynthesisUtterance = MockSpeechSynthesisUtterance;
+(globalThis as any).SpeechSynthesisUtterance = MockSpeechSynthesisUtterance;

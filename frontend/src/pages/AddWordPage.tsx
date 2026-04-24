@@ -25,18 +25,23 @@ export function AddWordPage() {
   return (
     <div className="rounded-xl bg-white p-4 shadow">
       <div className="mb-4 flex gap-2">
-        <input className="rounded border p-2" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Type laoshi, 老师, teacher..." />
+        <input
+          className="rounded border p-2"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Type French, Chinese, or plain pinyin (ex: professeur, 老师, laoshi)"
+        />
         <button className="rounded bg-slate-800 px-3 text-white" onClick={suggest}>Suggest</button>
       </div>
       <div className="mb-4 space-y-1">
         {suggestions.map((s) => (
-          <button key={s.simplified} className="block rounded border px-2 py-1 text-left" onClick={() => setForm({ ...form, ...s })}>
+          <button key={s.simplified} className="block rounded border px-2 py-1 text-left" onClick={() => setForm({ ...form, simplified: s.simplified, pinyinTone: s.pinyinTone, pinyinPlain: s.pinyinPlain, meaning: s.meaning })}>
             {s.simplified} - {s.pinyinTone} - {s.meaning}
           </button>
         ))}
       </div>
       <form onSubmit={submit} className="grid gap-2">
-        {['simplified', 'pinyinTone', 'pinyinPlain', 'meaning', 'notes'].map((k) => (
+        {['simplified', 'pinyinPlain', 'pinyinTone', 'meaning', 'notes'].map((k) => (
           <input key={k} className="rounded border p-2" value={form[k] || ''} placeholder={k} onChange={(e) => setForm({ ...form, [k]: e.target.value })} />
         ))}
         <select className="rounded border p-2" value={form.categoryId || ''} onChange={(e) => setForm({ ...form, categoryId: e.target.value })}>

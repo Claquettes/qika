@@ -2,6 +2,7 @@ import 'reflect-metadata';
 import { hash } from 'bcryptjs';
 import { DataSource } from 'typeorm';
 import { STARTER_DICTIONARY } from '../modules/chinese-dictionary/starter-dictionary';
+import { CasinoTransaction } from '../modules/database/entities/casino-transaction.entity';
 import { Category } from '../modules/database/entities/category.entity';
 import { DailyStat } from '../modules/database/entities/daily-stat.entity';
 import { ReviewEvent } from '../modules/database/entities/review-event.entity';
@@ -11,7 +12,14 @@ import { VocabularyWord } from '../modules/database/entities/vocabulary-word.ent
 const datasource = new DataSource({
   type: 'postgres',
   url: process.env.DATABASE_URL,
-  entities: [User, Category, VocabularyWord, ReviewEvent, DailyStat],
+  entities: [
+    User,
+    Category,
+    VocabularyWord,
+    ReviewEvent,
+    DailyStat,
+    CasinoTransaction,
+  ],
   synchronize: true,
 });
 
@@ -67,7 +75,7 @@ async function main() {
           traditional: item.traditional ?? null,
           pinyinTone: item.pinyinTone,
           pinyinPlain: item.pinyinPlain,
-          meaning: item.meaning,
+          meaning: item.meaningFr,
           unlockedAt: new Date(),
         }),
       );

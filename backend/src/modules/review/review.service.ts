@@ -1,9 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import { CasinoTransaction } from '../database/entities/casino-transaction.entity';
 import { DailyStat } from '../database/entities/daily-stat.entity';
 import { ReviewEvent } from '../database/entities/review-event.entity';
-import { ReviewRating } from '../database/entities/enums';
+import {
+  CasinoTransactionType,
+  ReviewRating,
+} from '../database/entities/enums';
 import { User } from '../database/entities/user.entity';
 import { VocabularyWord } from '../database/entities/vocabulary-word.entity';
 import { SubmitReviewDto } from './dto/review.dto';
@@ -13,6 +17,13 @@ const POINTS_MAP: Record<ReviewRating, number> = {
   HARD: 2,
   GOOD: 5,
   EASY: 10,
+};
+
+const CHIPS_MAP: Record<ReviewRating, number> = {
+  AGAIN: 0,
+  HARD: 1,
+  GOOD: 3,
+  EASY: 5,
 };
 
 @Injectable()
@@ -26,6 +37,8 @@ export class ReviewService {
     private readonly usersRepository: Repository<User>,
     @InjectRepository(DailyStat)
     private readonly dailyStatsRepository: Repository<DailyStat>,
+    @InjectRepository(CasinoTransaction)
+    private readonly casinoTransactionsRepository: Repository<CasinoTransaction>,
   ) {}
 
   getSession(userId: string, limit = 20) {
@@ -70,6 +83,7 @@ export class ReviewService {
     const nextReviewAt = new Date(now.getTime() + intervalHours * 60 * 60 * 1000);
     const difficultyScore = Math.max(0.5, word.difficultyScore + difficultyDelta);
     const pointsAwarded = POINTS_MAP[dto.rating];
+    const chipsAwarded = CHIPS_MAP[dto.rating];
     const day = new Date(now.getFullYear(), now.getMonth(), now.getDate());
 
     const updatedWord = await this.wordsRepository.save({
@@ -104,10 +118,24 @@ export class ReviewService {
     await this.usersRepository.save({
       ...user,
       pointsTotal: user.pointsTotal + pointsAwarded,
+      chipsBalance: user.chipsBalance + chipsAwarded,
       streakCurrent,
       streakBest,
       lastReviewDate: now,
     });
+
+    if (chipsAwarded > 0) {
+      await this.casinoTransactionsRepository.save(
+        this.casinoTransactionsRepository.create({
+          userId,
+          type: CasinoTransactionType.CHIPS_EARNED,
+          game: null,
+          chipsAmount: chipsAwarded,
+          dollarsAmount: 0,
+          metadata: { reason: 'review', rating: dto.rating },
+        }),
+      );
+    }
 
     const dayDate = day.toISOString().slice(0, 10);
     const daily = await this.dailyStatsRepository.findOne({
@@ -130,6 +158,6 @@ export class ReviewService {
       });
     }
 
-    return { word: updatedWord, pointsAwarded, nextReviewAt };
+    return { word: updatedWord, pointsAwarded, chipsAwarded, nextReviewAt };
   }
 }

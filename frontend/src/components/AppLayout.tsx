@@ -2,11 +2,13 @@ import { Link, Outlet } from 'react-router-dom'
 import { useAuth } from '../store/auth'
 
 const navItems = [
+  ['Welcome', '/welcome'],
+  ['Train', '/review'],
+  ['Casino', '/casino'],
   ['Dashboard', '/dashboard'],
   ['Dictionary', '/dictionary'],
   ['Add Word', '/words/new'],
   ['Categories', '/categories'],
-  ['Review', '/review'],
   ['Stats', '/stats'],
 ]
 

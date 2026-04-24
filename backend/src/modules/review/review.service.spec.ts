@@ -1,6 +1,7 @@
 import { Test } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { createRepositoryMock } from '../../test-utils/repository.mock';
+import { CasinoTransaction } from '../database/entities/casino-transaction.entity';
 import { DailyStat } from '../database/entities/daily-stat.entity';
 import { ReviewEvent } from '../database/entities/review-event.entity';
 import { ReviewMode, ReviewRating } from '../database/entities/enums';
@@ -13,6 +14,7 @@ describe('ReviewService', () => {
   const reviewEventsRepository = createRepositoryMock();
   const usersRepository = createRepositoryMock();
   const dailyStatsRepository = createRepositoryMock();
+  const casinoTransactionsRepository = createRepositoryMock();
   let service: ReviewService;
 
   beforeEach(async () => {
@@ -24,6 +26,10 @@ describe('ReviewService', () => {
         { provide: getRepositoryToken(ReviewEvent), useValue: reviewEventsRepository },
         { provide: getRepositoryToken(User), useValue: usersRepository },
         { provide: getRepositoryToken(DailyStat), useValue: dailyStatsRepository },
+        {
+          provide: getRepositoryToken(CasinoTransaction),
+          useValue: casinoTransactionsRepository,
+        },
       ],
     }).compile();
     service = moduleRef.get(ReviewService);
@@ -42,6 +48,7 @@ describe('ReviewService', () => {
     usersRepository.findOneByOrFail.mockResolvedValue({
       id: 'u1',
       pointsTotal: 0,
+      chipsBalance: 0,
       streakCurrent: 0,
       streakBest: 0,
       lastReviewDate: null,
@@ -50,6 +57,8 @@ describe('ReviewService', () => {
     dailyStatsRepository.findOne.mockResolvedValue(null);
     dailyStatsRepository.save.mockResolvedValue({});
     reviewEventsRepository.save.mockResolvedValue({});
+    casinoTransactionsRepository.create.mockImplementation((v: any) => v);
+    casinoTransactionsRepository.save.mockResolvedValue({});
 
     const result = await service.submit('u1', {
       wordId: 'w1',

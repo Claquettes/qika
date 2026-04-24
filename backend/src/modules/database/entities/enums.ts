@@ -1,8 +1,9 @@
 export enum ReviewMode {
-  CHINESE_TO_ENGLISH = 'CHINESE_TO_ENGLISH',
+  CHINESE_TO_FRENCH = 'CHINESE_TO_FRENCH',
+  FRENCH_TO_CHINESE = 'FRENCH_TO_CHINESE',
   ENGLISH_TO_CHINESE = 'ENGLISH_TO_CHINESE',
+  CHINESE_TO_ENGLISH = 'CHINESE_TO_ENGLISH',
   AUDIO_TO_MEANING = 'AUDIO_TO_MEANING',
-  PINYIN_TO_CHINESE = 'PINYIN_TO_CHINESE',
 }
 
 export enum ReviewRating {
@@ -10,4 +11,17 @@ export enum ReviewRating {
   HARD = 'HARD',
   GOOD = 'GOOD',
   EASY = 'EASY',
+}
+
+export enum CasinoGame {
+  ROULETTE = 'ROULETTE',
+  BLACKJACK = 'BLACKJACK',
+  PLINKO = 'PLINKO',
+  SLOTS = 'SLOTS',
+}
+
+export enum CasinoTransactionType {
+  CHIPS_EARNED = 'CHIPS_EARNED',
+  CHIPS_BET = 'CHIPS_BET',
+  DOLLARS_WON = 'DOLLARS_WON',
 }

@@ -48,14 +48,16 @@ export class VocabularyService {
   }
 
   create(userId: string, dto: CreateVocabularyDto) {
+    const pinyinPlain = dto.pinyinPlain?.trim() || dto.pinyinTone?.trim() || '';
+    const pinyinTone = dto.pinyinTone?.trim() || dto.pinyinPlain?.trim() || pinyinPlain;
     return this.wordsRepository.save(
       this.wordsRepository.create({
         userId,
         categoryId: dto.categoryId,
         simplified: dto.simplified,
         traditional: dto.traditional ?? null,
-        pinyinTone: dto.pinyinTone,
-        pinyinPlain: dto.pinyinPlain,
+        pinyinTone,
+        pinyinPlain,
         meaning: dto.meaning,
         notes: dto.notes ?? null,
         unlockedAt: dto.unlockedAt ? new Date(dto.unlockedAt) : new Date(),
@@ -65,12 +67,14 @@ export class VocabularyService {
 
   async update(userId: string, id: string, dto: UpdateVocabularyDto) {
     const word = await this.wordsRepository.findOneByOrFail({ id, userId });
+    const pinyinPlain = dto.pinyinPlain?.trim() || dto.pinyinTone?.trim() || word.pinyinPlain;
+    const pinyinTone = dto.pinyinTone?.trim() || dto.pinyinPlain?.trim() || word.pinyinTone;
     Object.assign(word, {
       categoryId: dto.categoryId,
       simplified: dto.simplified,
       traditional: dto.traditional ?? null,
-      pinyinTone: dto.pinyinTone,
-      pinyinPlain: dto.pinyinPlain,
+      pinyinTone,
+      pinyinPlain,
       meaning: dto.meaning,
       notes: dto.notes ?? null,
       unlockedAt: dto.unlockedAt ? new Date(dto.unlockedAt) : word.unlockedAt,

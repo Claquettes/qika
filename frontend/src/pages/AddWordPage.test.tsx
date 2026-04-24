@@ -36,8 +36,9 @@ describe('AddWordPage', () => {
 
   it('loads suggestions and submits', async () => {
     renderWithProviders(<AddWordPage />);
+    await screen.findByText('Select category')
     fireEvent.change(
-      screen.getByPlaceholderText('Type laoshi, 老师, teacher...'),
+      screen.getByPlaceholderText(/Type French, Chinese, or plain pinyin/i),
       { target: { value: 'laoshi' } },
     );
     fireEvent.click(screen.getByRole('button', { name: 'Suggest' }));

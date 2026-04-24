@@ -1,7 +1,8 @@
 export type ReviewMode =
-  | 'CHINESE_TO_ENGLISH'
+  | 'CHINESE_TO_FRENCH'
+  | 'FRENCH_TO_CHINESE'
   | 'ENGLISH_TO_CHINESE'
+  | 'CHINESE_TO_ENGLISH'
   | 'AUDIO_TO_MEANING'
-  | 'PINYIN_TO_CHINESE'
 
 export type ReviewRating = 'AGAIN' | 'HARD' | 'GOOD' | 'EASY'

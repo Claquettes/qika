@@ -20,13 +20,20 @@ export class ChineseDictionaryService {
     }
 
     return STARTER_DICTIONARY.filter((entry) => {
-      const meaning = entry.meaning.toLowerCase();
+      const meaningFr = entry.meaningFr.toLowerCase();
+      const meaningEn = entry.meaningEn.toLowerCase();
       return (
         normalizeText(entry.simplified).includes(q) ||
         normalizeText(entry.pinyinTone).includes(q) ||
         normalizeText(entry.pinyinPlain).includes(q) ||
-        normalizeText(meaning).includes(q)
+        normalizeText(meaningFr).includes(q) ||
+        normalizeText(meaningEn).includes(q)
       );
-    }).slice(0, 10);
+    })
+      .slice(0, 10)
+      .map((entry) => ({
+        ...entry,
+        meaning: entry.meaningFr,
+      }));
   }
 }

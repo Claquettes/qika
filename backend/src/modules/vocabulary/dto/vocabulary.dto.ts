@@ -16,13 +16,13 @@ export class CreateVocabularyDto {
   @IsString()
   traditional?: string;
 
+  @IsOptional()
   @IsString()
-  @MinLength(1)
-  pinyinTone!: string;
+  pinyinTone?: string;
 
+  @IsOptional()
   @IsString()
-  @MinLength(1)
-  pinyinPlain!: string;
+  pinyinPlain?: string;
 
   @IsString()
   @MinLength(1)

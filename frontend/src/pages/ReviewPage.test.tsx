@@ -18,7 +18,7 @@ describe('ReviewPage', () => {
 
   it('reveals answer and submits rating', async () => {
     renderWithProviders(<ReviewPage />);
-    expect(await screen.findByText('老师')).toBeInTheDocument();
+    expect(await screen.findByText('teacher')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Reveal' }));
     expect(screen.getByText(/lǎoshī/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'GOOD' }));
