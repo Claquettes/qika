@@ -30,7 +30,7 @@ export class StatsService {
         this.wordsRepository
           .createQueryBuilder('word')
           .where('word.userId = :userId', { userId })
-          .andWhere('word.nextReviewAt <= :now', { now: new Date() })
+          .andWhere('(word.nextReviewAt IS NULL OR word.nextReviewAt <= :now)', { now: new Date() })
           .getCount(),
         this.wordsRepository.find({
           where: { userId },

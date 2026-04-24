@@ -1,8 +1,15 @@
 import { Injectable } from '@nestjs/common';
+import { DUOLINGO_CHINESE_LEVELS } from './duolingo-chinese-seed';
 import {
   STARTER_DICTIONARY,
   StarterEntry,
 } from './starter-dictionary';
+
+/** Suggestions : starter + cartes type Duolingo (nourriture, nationalités, professions). */
+const SUGGEST_CORPUS: StarterEntry[] = [
+  ...STARTER_DICTIONARY,
+  ...DUOLINGO_CHINESE_LEVELS.flatMap((l) => l.entries),
+];
 
 const normalizeText = (value: string) =>
   value
@@ -19,7 +26,7 @@ export class ChineseDictionaryService {
       return [];
     }
 
-    return STARTER_DICTIONARY.filter((entry) => {
+    return SUGGEST_CORPUS.filter((entry) => {
       const meaningFr = entry.meaningFr.toLowerCase();
       const meaningEn = entry.meaningEn.toLowerCase();
       return (
