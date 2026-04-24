@@ -41,14 +41,26 @@ export class ReviewService {
     private readonly casinoTransactionsRepository: Repository<CasinoTransaction>,
   ) {}
 
-  getSession(userId: string, limit = 20) {
+  getSession(
+    userId: string,
+    categoryId?: string,
+    training = false,
+    limit = 30,
+  ) {
     const now = new Date();
-    return this.wordsRepository
+    const qb = this.wordsRepository
       .createQueryBuilder('word')
       .leftJoinAndSelect('word.category', 'category')
-      .where('word.userId = :userId', { userId })
-      // NULL : anciennes lignes sans date — les traiter comme « dues » (SQL : NULL <= x est faux)
-      .andWhere('(word.nextReviewAt IS NULL OR word.nextReviewAt <= :now)', { now })
+      .where('word.userId = :userId', { userId });
+    if (!training) {
+      qb.andWhere('(word.nextReviewAt IS NULL OR word.nextReviewAt <= :now)', {
+        now,
+      });
+    }
+    if (categoryId) {
+      qb.andWhere('word.categoryId = :categoryId', { categoryId });
+    }
+    return qb
       .orderBy('word.nextReviewAt', 'ASC')
       .addOrderBy('word.difficultyScore', 'DESC')
       .limit(limit)
@@ -56,7 +68,10 @@ export class ReviewService {
   }
 
   async submit(userId: string, dto: SubmitReviewDto) {
-    const word = await this.wordsRepository.findOneByOrFail({ id: dto.wordId, userId });
+    const word = await this.wordsRepository.findOneByOrFail({
+      id: dto.wordId,
+      userId,
+    });
 
     const now = new Date();
     const seen = word.timesSeen + 1;
@@ -82,8 +97,13 @@ export class ReviewService {
             ? -0.05
             : -0.12;
 
-    const nextReviewAt = new Date(now.getTime() + intervalHours * 60 * 60 * 1000);
-    const difficultyScore = Math.max(0.5, word.difficultyScore + difficultyDelta);
+    const nextReviewAt = new Date(
+      now.getTime() + intervalHours * 60 * 60 * 1000,
+    );
+    const difficultyScore = Math.max(
+      0.5,
+      word.difficultyScore + difficultyDelta,
+    );
     const pointsAwarded = POINTS_MAP[dto.rating];
     const chipsAwarded = CHIPS_MAP[dto.rating];
     const day = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -109,12 +129,21 @@ export class ReviewService {
 
     const user = await this.usersRepository.findOneByOrFail({ id: userId });
     const lastDate = user.lastReviewDate
-      ? new Date(user.lastReviewDate.getFullYear(), user.lastReviewDate.getMonth(), user.lastReviewDate.getDate())
+      ? new Date(
+          user.lastReviewDate.getFullYear(),
+          user.lastReviewDate.getMonth(),
+          user.lastReviewDate.getDate(),
+        )
       : null;
     const dayDiff = lastDate
       ? Math.floor((day.getTime() - lastDate.getTime()) / (24 * 60 * 60 * 1000))
       : 0;
-    const streakCurrent = dayDiff === 1 ? user.streakCurrent + 1 : dayDiff === 0 ? user.streakCurrent : 1;
+    const streakCurrent =
+      dayDiff === 1
+        ? user.streakCurrent + 1
+        : dayDiff === 0
+          ? user.streakCurrent
+          : 1;
     const streakBest = Math.max(user.streakBest, streakCurrent);
 
     await this.usersRepository.save({
