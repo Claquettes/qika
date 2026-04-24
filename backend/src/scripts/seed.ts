@@ -36,9 +36,10 @@ async function main() {
 
   let user = await usersRepository.findOne({ where: { email } });
   if (!user) {
-    user = usersRepository.create({ email, passwordHash });
+    user = usersRepository.create({ email, passwordHash, chipsBalance: 1000 });
   } else {
     user.passwordHash = passwordHash;
+    if (user.chipsBalance < 1000) user.chipsBalance = 1000;
   }
   user = await usersRepository.save(user);
 
@@ -57,7 +58,9 @@ async function main() {
   for (const name of categoryNames) {
     let category = await categoriesRepository.findOne({ where: { name } });
     if (!category) {
-      category = await categoriesRepository.save(categoriesRepository.create({ name }));
+      category = await categoriesRepository.save(
+        categoriesRepository.create({ name }),
+      );
     }
     categories.push(category);
   }
@@ -91,7 +94,9 @@ async function main() {
   for (const level of DUOLINGO_CHINESE_LEVELS) {
     const category = categoryByName.get(level.categoryName);
     if (!category) {
-      throw new Error(`Missing category for Duolingo seed: ${level.categoryName}`);
+      throw new Error(
+        `Missing category for Duolingo seed: ${level.categoryName}`,
+      );
     }
     for (const item of level.entries) {
       const exists = await wordsRepository.findOne({

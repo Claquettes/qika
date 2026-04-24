@@ -17,7 +17,11 @@ export class ReviewController {
     @CurrentUser() user: { sub: string },
     @Query() query: ReviewSessionQueryDto,
   ) {
-    return this.reviewService.getSession(user.sub);
+    return this.reviewService.getSession(
+      user.sub,
+      query.categoryId,
+      query.training,
+    );
   }
 
   @Post('submit')
