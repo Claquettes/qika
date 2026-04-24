@@ -42,11 +42,13 @@ export class ReviewService {
   ) {}
 
   getSession(userId: string, limit = 20) {
+    const now = new Date();
     return this.wordsRepository
       .createQueryBuilder('word')
       .leftJoinAndSelect('word.category', 'category')
       .where('word.userId = :userId', { userId })
-      .andWhere('word.nextReviewAt <= :now', { now: new Date() })
+      // NULL : anciennes lignes sans date — les traiter comme « dues » (SQL : NULL <= x est faux)
+      .andWhere('(word.nextReviewAt IS NULL OR word.nextReviewAt <= :now)', { now })
       .orderBy('word.nextReviewAt', 'ASC')
       .addOrderBy('word.difficultyScore', 'DESC')
       .limit(limit)

@@ -50,6 +50,7 @@ export class VocabularyService {
   create(userId: string, dto: CreateVocabularyDto) {
     const pinyinPlain = dto.pinyinPlain?.trim() || dto.pinyinTone?.trim() || '';
     const pinyinTone = dto.pinyinTone?.trim() || dto.pinyinPlain?.trim() || pinyinPlain;
+    const now = new Date();
     return this.wordsRepository.save(
       this.wordsRepository.create({
         userId,
@@ -60,7 +61,8 @@ export class VocabularyService {
         pinyinPlain,
         meaning: dto.meaning,
         notes: dto.notes ?? null,
-        unlockedAt: dto.unlockedAt ? new Date(dto.unlockedAt) : new Date(),
+        unlockedAt: dto.unlockedAt ? new Date(dto.unlockedAt) : now,
+        nextReviewAt: now,
       }),
     );
   }

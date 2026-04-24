@@ -1,6 +1,7 @@
 import 'reflect-metadata';
 import { hash } from 'bcryptjs';
 import { DataSource } from 'typeorm';
+import { DUOLINGO_CHINESE_LEVELS } from '../modules/chinese-dictionary/duolingo-chinese-seed';
 import { STARTER_DICTIONARY } from '../modules/chinese-dictionary/starter-dictionary';
 import { CasinoTransaction } from '../modules/database/entities/casino-transaction.entity';
 import { Category } from '../modules/database/entities/category.entity';
@@ -49,6 +50,7 @@ async function main() {
     'Numbers',
     'Duolingo Unit 1',
     'Duolingo Unit 2',
+    ...DUOLINGO_CHINESE_LEVELS.map((l) => l.categoryName),
   ];
 
   const categories: Category[] = [];
@@ -61,6 +63,7 @@ async function main() {
   }
 
   const defaultCategory = categories[0];
+  const now = new Date();
 
   for (const item of STARTER_DICTIONARY) {
     const exists = await wordsRepository.findOne({
@@ -76,9 +79,39 @@ async function main() {
           pinyinTone: item.pinyinTone,
           pinyinPlain: item.pinyinPlain,
           meaning: item.meaningFr,
-          unlockedAt: new Date(),
+          unlockedAt: now,
+          nextReviewAt: now,
         }),
       );
+    }
+  }
+
+  const categoryByName = new Map(categories.map((c) => [c.name, c]));
+
+  for (const level of DUOLINGO_CHINESE_LEVELS) {
+    const category = categoryByName.get(level.categoryName);
+    if (!category) {
+      throw new Error(`Missing category for Duolingo seed: ${level.categoryName}`);
+    }
+    for (const item of level.entries) {
+      const exists = await wordsRepository.findOne({
+        where: { userId: user.id, simplified: item.simplified },
+      });
+      if (!exists) {
+        await wordsRepository.save(
+          wordsRepository.create({
+            userId: user.id,
+            categoryId: category.id,
+            simplified: item.simplified,
+            traditional: item.traditional ?? null,
+            pinyinTone: item.pinyinTone,
+            pinyinPlain: item.pinyinPlain,
+            meaning: item.meaningFr,
+            unlockedAt: now,
+            nextReviewAt: now,
+          }),
+        );
+      }
     }
   }
 }
