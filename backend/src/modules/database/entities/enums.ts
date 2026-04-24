@@ -1,0 +1,13 @@
+export enum ReviewMode {
+  CHINESE_TO_ENGLISH = 'CHINESE_TO_ENGLISH',
+  ENGLISH_TO_CHINESE = 'ENGLISH_TO_CHINESE',
+  AUDIO_TO_MEANING = 'AUDIO_TO_MEANING',
+  PINYIN_TO_CHINESE = 'PINYIN_TO_CHINESE',
+}
+
+export enum ReviewRating {
+  AGAIN = 'AGAIN',
+  HARD = 'HARD',
+  GOOD = 'GOOD',
+  EASY = 'EASY',
+}

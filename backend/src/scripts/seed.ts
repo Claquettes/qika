@@ -1,0 +1,88 @@
+import 'reflect-metadata';
+import { hash } from 'bcryptjs';
+import { DataSource } from 'typeorm';
+import { STARTER_DICTIONARY } from '../modules/chinese-dictionary/starter-dictionary';
+import { Category } from '../modules/database/entities/category.entity';
+import { DailyStat } from '../modules/database/entities/daily-stat.entity';
+import { ReviewEvent } from '../modules/database/entities/review-event.entity';
+import { User } from '../modules/database/entities/user.entity';
+import { VocabularyWord } from '../modules/database/entities/vocabulary-word.entity';
+
+const datasource = new DataSource({
+  type: 'postgres',
+  url: process.env.DATABASE_URL,
+  entities: [User, Category, VocabularyWord, ReviewEvent, DailyStat],
+  synchronize: true,
+});
+
+async function main() {
+  await datasource.initialize();
+  const usersRepository = datasource.getRepository(User);
+  const categoriesRepository = datasource.getRepository(Category);
+  const wordsRepository = datasource.getRepository(VocabularyWord);
+
+  const email = process.env.DEFAULT_USER_EMAIL ?? 'user@example.com';
+  const password = process.env.DEFAULT_USER_PASSWORD ?? 'password123';
+  const passwordHash = await hash(password, 10);
+
+  let user = await usersRepository.findOne({ where: { email } });
+  if (!user) {
+    user = usersRepository.create({ email, passwordHash });
+  } else {
+    user.passwordHash = passwordHash;
+  }
+  user = await usersRepository.save(user);
+
+  const categoryNames = [
+    'People',
+    'Food',
+    'Places',
+    'Verbs',
+    'Numbers',
+    'Duolingo Unit 1',
+    'Duolingo Unit 2',
+  ];
+
+  const categories: Category[] = [];
+  for (const name of categoryNames) {
+    let category = await categoriesRepository.findOne({ where: { name } });
+    if (!category) {
+      category = await categoriesRepository.save(categoriesRepository.create({ name }));
+    }
+    categories.push(category);
+  }
+
+  const defaultCategory = categories[0];
+
+  for (const item of STARTER_DICTIONARY) {
+    const exists = await wordsRepository.findOne({
+      where: { userId: user.id, simplified: item.simplified },
+    });
+    if (!exists) {
+      await wordsRepository.save(
+        wordsRepository.create({
+          userId: user.id,
+          categoryId: defaultCategory.id,
+          simplified: item.simplified,
+          traditional: item.traditional ?? null,
+          pinyinTone: item.pinyinTone,
+          pinyinPlain: item.pinyinPlain,
+          meaning: item.meaning,
+          unlockedAt: new Date(),
+        }),
+      );
+    }
+  }
+}
+
+main()
+  .then(async () => {
+    await datasource.destroy();
+  })
+  .catch(async (error) => {
+    console.error(error);
+    if (datasource.isInitialized) {
+      await datasource.destroy();
+    }
+    process.exit(1);
+  });
