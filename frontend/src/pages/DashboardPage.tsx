@@ -62,7 +62,15 @@ const ratingColor: Record<string, string> = {
 
 type Overview = {
   reviewedCardsToday: number;
+  dailyTimeline: Array<{
+    date: string;
+    reviewedCount: number;
+    correctCount: number;
+    points: number;
+  }>;
 };
+
+const WEEKDAY_LETTERS = ["D", "L", "M", "M", "J", "V", "S"];
 
 export function DashboardPage() {
   const dashboardQ = useQuery({
@@ -98,15 +106,19 @@ export function DashboardPage() {
     month: "short",
   });
 
-  const weekBars = [
-    { d: "L", v: 0.4 },
-    { d: "M", v: 0.55 },
-    { d: "M", v: 0.65 },
-    { d: "J", v: 0.45 },
-    { d: "V", v: Math.max(0.5, sessionProgress) },
-    { d: "S", v: 0.75 },
-    { d: "D", v: 0.55 },
-  ];
+  const timeline = overviewQ.data?.dailyTimeline ?? [];
+  const maxReviewed = timeline.reduce(
+    (max, day) => Math.max(max, day.reviewedCount),
+    0,
+  );
+  const weekBars = timeline.map((day) => {
+    const parsed = new Date(`${day.date}T00:00:00`);
+    return {
+      d: WEEKDAY_LETTERS[parsed.getDay()] ?? "?",
+      v: maxReviewed > 0 ? day.reviewedCount / maxReviewed : 0,
+      count: day.reviewedCount,
+    };
+  });
 
   return (
     <div

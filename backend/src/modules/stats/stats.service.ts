@@ -7,6 +7,21 @@ import { ReviewEvent } from '../database/entities/review-event.entity';
 import { User } from '../database/entities/user.entity';
 import { VocabularyWord } from '../database/entities/vocabulary-word.entity';
 
+export type StatsRange = '7d' | '30d' | '90d' | 'all';
+
+const RANGE_DAYS: Record<Exclude<StatsRange, 'all'>, number> = {
+  '7d': 7,
+  '30d': 30,
+  '90d': 90,
+};
+
+function parseRange(value?: string): StatsRange {
+  if (value === '7d' || value === '30d' || value === '90d' || value === 'all') {
+    return value;
+  }
+  return '7d';
+}
+
 @Injectable()
 export class StatsService {
   constructor(
@@ -75,46 +90,128 @@ export class StatsService {
     };
   }
 
-  async overview(userId: string) {
-    const today = new Date();
-    const day = new Date(today.getFullYear(), today.getMonth(), today.getDate())
-      .toISOString()
-      .slice(0, 10);
-    const stat = await this.dailyStatsRepository.findOne({
-      where: { userId, date: day },
-    });
-    const [casinoSummary, weeklyReviewCount, weeklyCorrectCount] = await Promise.all([
-      this.casinoTransactionsRepository
-        .createQueryBuilder('tx')
-        .select('COALESCE(SUM(tx."chipsAmount"), 0)', 'chipsNet')
-        .addSelect('COALESCE(SUM(tx."dollarsAmount"), 0)', 'dollarsNet')
-        .where('tx.userId = :userId', { userId })
-        .getRawOne(),
-      this.reviewEventsRepository
-        .createQueryBuilder('event')
-        .where('event.userId = :userId', { userId })
-        .andWhere(`event."reviewedAt" >= NOW() - INTERVAL '7 days'`)
-        .getCount(),
-      this.reviewEventsRepository
-        .createQueryBuilder('event')
-        .where('event.userId = :userId', { userId })
-        .andWhere(`event."reviewedAt" >= NOW() - INTERVAL '7 days'`)
-        .andWhere('event."isCorrect" = true')
-        .getCount(),
-    ]);
+  async overview(userId: string, rangeInput?: string) {
+    const range = parseRange(rangeInput);
+    const rangeDays = range === 'all' ? null : RANGE_DAYS[range];
+
+    const reviewQb = this.reviewEventsRepository
+      .createQueryBuilder('event')
+      .where('event.userId = :userId', { userId });
+    const correctQb = this.reviewEventsRepository
+      .createQueryBuilder('event')
+      .where('event.userId = :userId', { userId })
+      .andWhere('event."isCorrect" = true');
+    const casinoQb = this.casinoTransactionsRepository
+      .createQueryBuilder('tx')
+      .select('COALESCE(SUM(tx."chipsAmount"), 0)', 'chipsNet')
+      .addSelect('COALESCE(SUM(tx."dollarsAmount"), 0)', 'dollarsNet')
+      .where('tx.userId = :userId', { userId });
+
+    if (rangeDays !== null) {
+      const interval = `${rangeDays} days`;
+      reviewQb.andWhere(`event."reviewedAt" >= NOW() - INTERVAL '${interval}'`);
+      correctQb.andWhere(`event."reviewedAt" >= NOW() - INTERVAL '${interval}'`);
+      casinoQb.andWhere(`tx."createdAt" >= NOW() - INTERVAL '${interval}'`);
+    }
+
+    // Today's totals: read directly from events using server's CURRENT_DATE
+    // to avoid Node/Postgres timezone drift on the day boundary.
+    const todayQb = this.reviewEventsRepository
+      .createQueryBuilder('event')
+      .select('COALESCE(COUNT(*), 0)', 'reviewedToday')
+      .addSelect(
+        `COALESCE(SUM(CASE WHEN event."isCorrect" THEN 1 ELSE 0 END), 0)`,
+        'correctToday',
+      )
+      .addSelect(`COALESCE(SUM(event."pointsAwarded"), 0)`, 'pointsToday')
+      .where('event.userId = :userId', { userId })
+      .andWhere(`event."reviewedAt"::date = CURRENT_DATE`);
+
+    // Daily timeline: last 7 days of activity (always 7, independent of range
+    // filter — used by the dashboard weekly bar chart).
+    const timelineQb = this.reviewEventsRepository
+      .createQueryBuilder('event')
+      .select(`event."reviewedAt"::date`, 'date')
+      .addSelect('COUNT(*)', 'reviewedCount')
+      .addSelect(
+        `SUM(CASE WHEN event."isCorrect" THEN 1 ELSE 0 END)`,
+        'correctCount',
+      )
+      .addSelect(`SUM(event."pointsAwarded")`, 'points')
+      .where('event.userId = :userId', { userId })
+      .andWhere(`event."reviewedAt" >= CURRENT_DATE - INTERVAL '6 days'`)
+      .groupBy(`event."reviewedAt"::date`)
+      .orderBy(`event."reviewedAt"::date`, 'ASC');
+
+    const [reviewCount, correctCount, casinoSummary, today, timelineRows] =
+      await Promise.all([
+        reviewQb.getCount(),
+        correctQb.getCount(),
+        casinoQb.getRawOne<{ chipsNet: string; dollarsNet: string }>(),
+        todayQb.getRawOne<{
+          reviewedToday: string;
+          correctToday: string;
+          pointsToday: string;
+        }>(),
+        timelineQb.getRawMany<{
+          date: string | Date;
+          reviewedCount: string;
+          correctCount: string;
+          points: string;
+        }>(),
+      ]);
+
+    const timelineByDate = new Map<string, { reviewedCount: number; correctCount: number; points: number }>();
+    for (const row of timelineRows) {
+      const key = row.date instanceof Date
+        ? row.date.toISOString().slice(0, 10)
+        : String(row.date).slice(0, 10);
+      timelineByDate.set(key, {
+        reviewedCount: Number(row.reviewedCount ?? 0),
+        correctCount: Number(row.correctCount ?? 0),
+        points: Number(row.points ?? 0),
+      });
+    }
+    const dailyTimeline: Array<{
+      date: string;
+      reviewedCount: number;
+      correctCount: number;
+      points: number;
+    }> = [];
+    const now = new Date();
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
+      const key = d.toISOString().slice(0, 10);
+      const entry = timelineByDate.get(key) ?? {
+        reviewedCount: 0,
+        correctCount: 0,
+        points: 0,
+      };
+      dailyTimeline.push({ date: key, ...entry });
+    }
+
+    const reviewedToday = Number(today?.reviewedToday ?? 0);
+    const correctToday = Number(today?.correctToday ?? 0);
+    const pointsToday = Number(today?.pointsToday ?? 0);
 
     return {
-      dailyPoints: stat?.points ?? 0,
-      reviewedCardsToday: stat?.reviewedCount ?? 0,
-      correctAnswersToday: stat?.correctCount ?? 0,
-      weeklyReviewCount,
-      weeklyCorrectCount,
+      range,
+      rangeDays,
+      dailyPoints: pointsToday,
+      reviewedCardsToday: reviewedToday,
+      correctAnswersToday: correctToday,
+      reviewCount,
+      correctCount,
+      accuracy:
+        reviewCount > 0 ? Math.round((correctCount / reviewCount) * 100) : 0,
+      // Kept for backward compat with existing front consumers.
+      weeklyReviewCount: reviewCount,
+      weeklyCorrectCount: correctCount,
       weeklyAccuracy:
-        weeklyReviewCount > 0
-          ? Math.round((weeklyCorrectCount / weeklyReviewCount) * 100)
-          : 0,
+        reviewCount > 0 ? Math.round((correctCount / reviewCount) * 100) : 0,
       chipsNet: Number(casinoSummary?.chipsNet ?? 0),
       dollarsNet: Number(casinoSummary?.dollarsNet ?? 0),
+      dailyTimeline,
     };
   }
 }

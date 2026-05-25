@@ -4,21 +4,45 @@ import { YLStat, YLTopbar, YLTabs, YlIcons, YLLoader } from "../components/ui";
 import { api } from "../services/api";
 
 type Overview = {
+  range: "7d" | "30d" | "90d" | "all";
+  rangeDays: number | null;
   dailyPoints: number;
   reviewedCardsToday: number;
   correctAnswersToday: number;
-  weeklyReviewCount: number;
-  weeklyAccuracy: number;
+  reviewCount: number;
+  correctCount: number;
+  accuracy: number;
   chipsNet: number;
   dollarsNet: number;
 };
 
+const RANGE_TABS = ["7j", "30j", "90j", "Tout"] as const;
+const RANGE_TO_API: Record<(typeof RANGE_TABS)[number], Overview["range"]> = {
+  "7j": "7d",
+  "30j": "30d",
+  "90j": "90d",
+  Tout: "all",
+};
+const RANGE_LABEL: Record<(typeof RANGE_TABS)[number], string> = {
+  "7j": "7 j.",
+  "30j": "30 j.",
+  "90j": "90 j.",
+  Tout: "cumul",
+};
+
 export function StatsPage() {
-  const [range, setRange] = useState("30j");
+  const [range, setRange] = useState<(typeof RANGE_TABS)[number]>("30j");
+  const apiRange = RANGE_TO_API[range];
+  const rangeLabel = RANGE_LABEL[range];
 
   const overviewQ = useQuery({
-    queryKey: ["stats-overview"],
-    queryFn: async () => (await api.get<Overview>("/stats/overview")).data,
+    queryKey: ["stats-overview", apiRange],
+    queryFn: async () =>
+      (
+        await api.get<Overview>("/stats/overview", {
+          params: { range: apiRange },
+        })
+      ).data,
   });
 
   const s = overviewQ.data;
@@ -39,9 +63,9 @@ export function StatsPage() {
         subtitle="Apprentissage & économie"
         right={
           <YLTabs
-            items={["7j", "30j", "90j", "Tout"]}
+            items={[...RANGE_TABS]}
             active={range}
-            onChange={setRange}
+            onChange={(v) => setRange(v as (typeof RANGE_TABS)[number])}
           />
         }
       />
@@ -68,26 +92,26 @@ export function StatsPage() {
               }}
             >
               <YLStat
-                label="Révisions (7 j.)"
-                value={s.weeklyReviewCount}
+                label={`Révisions (${rangeLabel})`}
+                value={s.reviewCount}
                 accent="gold"
                 icon={<YlIcons.Book s={11} />}
               />
               <YLStat
-                label="Précision (7 j.)"
-                value={s.weeklyAccuracy}
+                label={`Précision (${rangeLabel})`}
+                value={s.accuracy}
                 suffix="%"
                 accent="jade"
                 icon={<YlIcons.Check s={11} />}
               />
               <YLStat
-                label="Chips (cumul)"
+                label={`Chips (${rangeLabel})`}
                 value={s.chipsNet >= 0 ? `+${s.chipsNet}` : `${s.chipsNet}`}
                 accent="gold"
                 icon={<YlIcons.Sparkle s={11} />}
               />
               <YLStat
-                label="Dollars (cumul)"
+                label={`Dollars (${rangeLabel})`}
                 value={
                   s.dollarsNet >= 0
                     ? `+$${s.dollarsNet.toFixed(0)}`

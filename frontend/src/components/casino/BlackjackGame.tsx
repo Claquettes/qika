@@ -1,34 +1,58 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { YLButton } from "../ui/YLButton";
 import { api } from "../../services/api";
-import type { BlackjackPlayResult, Card } from "../../types/casino";
+import type { Card } from "../../types/casino";
+import { BetSelector, maxUnlockedBet } from "./BetSelector";
+import { useCasinoWallet } from "./useCasinoWallet";
 
-type Result = BlackjackPlayResult;
-
-const QUICK_BETS = [5, 25, 50, 100];
 const RED_SUITS = new Set(["♥", "♦"]);
+
+type BlackjackStatus =
+  | "PLAYER_TURN"
+  | "PLAYER_BUST"
+  | "PLAYER_STAND"
+  | "PLAYER_BJ"
+  | "RESOLVED";
+
+type ServerState = {
+  sessionId: string;
+  status: BlackjackStatus;
+  playerCards: Card[];
+  dealerCards: (Card | null)[];
+  playerTotal: number;
+  dealerTotal?: number;
+  pBust?: boolean;
+  dBust?: boolean;
+  pBJ?: boolean;
+  multiplier?: number;
+  dollarsWon?: number;
+  chipsBalance: number;
+  dollarsBalance: number;
+};
 
 function CardFace({
   card,
   faceDown = false,
 }: {
-  card: Card;
+  card: Card | null;
   faceDown?: boolean;
 }) {
-  const isRed = RED_SUITS.has(card.s);
+  const isRed = card ? RED_SUITS.has(card.s) : false;
   return (
     <div
       style={{
         width: 52,
         height: 76,
         borderRadius: 6,
-        background: faceDown
-          ? "linear-gradient(135deg, #1a0a0b 25%, #2b1214 50%, #1a0a0b 75%)"
-          : "#f4ead3",
-        border: faceDown
-          ? "1px solid rgba(212,162,76,0.4)"
-          : "1px solid #d4c396",
+        background:
+          faceDown || !card
+            ? "linear-gradient(135deg, #1a0a0b 25%, #2b1214 50%, #1a0a0b 75%)"
+            : "#f4ead3",
+        border:
+          faceDown || !card
+            ? "1px solid rgba(212,162,76,0.4)"
+            : "1px solid #d4c396",
         display: "flex",
         flexDirection: "column",
         justifyContent: "space-between",
@@ -36,9 +60,10 @@ function CardFace({
         boxShadow: "0 3px 8px rgba(0,0,0,0.4)",
         position: "relative",
         flexShrink: 0,
+        transformStyle: "preserve-3d",
       }}
     >
-      {faceDown ? (
+      {faceDown || !card ? (
         <div
           style={{
             position: "absolute",
@@ -102,38 +127,65 @@ function CardFace({
 
 export function BlackjackGame() {
   const qc = useQueryClient();
+  const walletQ = useCasinoWallet();
+  const pointsTotal = walletQ.data?.pointsTotal ?? 0;
   const [betChips, setBetChips] = useState(25);
-  const [result, setResult] = useState<Result | null>(null);
-  const [dealing, setDealing] = useState(false);
+  const [state, setState] = useState<ServerState | null>(null);
+  const [dealingKey, setDealingKey] = useState(0);
 
-  const mut = useMutation({
+  // Clamp bet to currently unlocked max when level changes.
+  useEffect(() => {
+    const max = maxUnlockedBet(pointsTotal);
+    if (betChips > max) setBetChips(max);
+  }, [pointsTotal, betChips]);
+
+  const startMut = useMutation({
     mutationFn: async () => {
-      const { data } = await api.post("/casino/play", {
-        game: "BLACKJACK",
-        betChips,
-      });
-      return data as Result;
+      const { data } = await api.post("/casino/blackjack/start", { betChips });
+      return data as ServerState;
     },
     onSuccess: (data) => {
-      setResult(data);
-      setDealing(true);
-      setTimeout(() => setDealing(false), 950);
+      setState(data);
+      setDealingKey((k) => k + 1);
       void qc.invalidateQueries({ queryKey: ["casino-wallet"] });
     },
   });
 
-  const won = result && result.multiplier > 0;
-  const push = result && result.multiplier === 1;
+  const actMut = useMutation({
+    mutationFn: async (action: "HIT" | "STAND") => {
+      if (!state) throw new Error("No active session");
+      const { data } = await api.post("/casino/blackjack/action", {
+        sessionId: state.sessionId,
+        action,
+      });
+      return data as ServerState;
+    },
+    onSuccess: (data) => {
+      setState(data);
+      if (data.status === "RESOLVED") {
+        void qc.invalidateQueries({ queryKey: ["casino-wallet"] });
+      }
+    },
+  });
+
+  const resolved = state?.status === "RESOLVED";
+  const playerTurn = state?.status === "PLAYER_TURN";
+  const won = resolved && (state?.multiplier ?? 0) > 0;
+  const push = resolved && state?.multiplier === 1;
+  const busy = startMut.isPending || actMut.isPending;
 
   const outcomeLabel = () => {
-    if (!result) return "";
-    if (result.pBJ) return "Blackjack ! ×2.5";
-    if (result.pBust) return "Perdu — dépassé 21";
-    if (result.dBust) return "Gagné — croupier bust !";
+    if (!resolved || !state) return "";
+    if (state.pBJ) return "Blackjack ! ×2.5";
+    if (state.pBust) return "Perdu — dépassé 21";
+    if (state.dBust) return "Gagné — croupier bust !";
     if (push) return "Égalité — mise remboursée";
-    if (result.playerTotal > result.dealerTotal) return "Gagné !";
+    if ((state.playerTotal ?? 0) > (state.dealerTotal ?? 0)) return "Gagné !";
     return "Perdu";
   };
+
+  const playerCards = state?.playerCards ?? [];
+  const dealerCards = state?.dealerCards ?? [];
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
@@ -163,28 +215,27 @@ export function BlackjackGame() {
               荷官
             </span>
           </div>
-          {result ? (
+          {state ? (
             <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-              {result.dealerCards.map((c, i) => (
+              {dealerCards.map((c, i) => (
                 <div
-                  key={i}
+                  key={`${dealingKey}-d-${i}`}
                   style={{
-                    animation: dealing
-                      ? `yl-card-pop 0.48s ease ${i * 0.09}s both`
-                      : undefined,
+                    animation: `yl-card-pop 0.42s var(--ease-out) ${i * 0.08}s both`,
+                    willChange: "transform, opacity",
                   }}
                 >
-                  <CardFace card={c} faceDown={i === 0 && dealing} />
+                  <CardFace card={c} faceDown={c === null} />
                 </div>
               ))}
             </div>
           ) : (
             <div style={{ display: "flex", gap: 6 }}>
-              <CardFace card={{ s: "?", v: "?" }} faceDown />
-              <CardFace card={{ s: "?", v: "?" }} faceDown />
+              <CardFace card={null} faceDown />
+              <CardFace card={null} faceDown />
             </div>
           )}
-          {result ? (
+          {state && resolved ? (
             <div
               className="yl-caps"
               style={{
@@ -193,7 +244,7 @@ export function BlackjackGame() {
                 fontSize: 10,
               }}
             >
-              {dealing ? "…" : result.dBust ? "Bust" : result.dealerTotal}
+              {state.dBust ? "Bust" : state.dealerTotal}
             </div>
           ) : null}
         </div>
@@ -221,16 +272,15 @@ export function BlackjackGame() {
               玩家
             </span>
           </div>
-          {result ? (
+          {state ? (
             <>
               <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                {result.playerCards.map((c, i) => (
+                {playerCards.map((c, i) => (
                   <div
-                    key={i}
+                    key={`${dealingKey}-p-${i}`}
                     style={{
-                      animation: dealing
-                        ? `yl-card-pop 0.48s ease ${0.14 + i * 0.09}s both`
-                        : undefined,
+                      animation: `yl-card-pop 0.42s var(--ease-out) ${0.12 + i * 0.08}s both`,
+                      willChange: "transform, opacity",
                     }}
                   >
                     <CardFace card={c} />
@@ -240,26 +290,64 @@ export function BlackjackGame() {
               <div
                 className="yl-mono"
                 style={{
-                  color: result.pBust ? "#c8332c" : result.pBJ ? "#f0c674" : "#f4ead3",
+                  color: state.pBust
+                    ? "#c8332c"
+                    : state.pBJ
+                      ? "#f0c674"
+                      : "#f4ead3",
                   fontSize: 13,
                   fontWeight: 700,
                   marginTop: 8,
                 }}
               >
-                {result.pBust ? "Bust !" : result.pBJ ? "Blackjack !" : result.playerTotal}
+                {state.pBust
+                  ? "Bust !"
+                  : state.pBJ
+                    ? "Blackjack !"
+                    : state.playerTotal}
               </div>
             </>
           ) : (
             <div style={{ display: "flex", gap: 6 }}>
-              <CardFace card={{ s: "?", v: "?" }} faceDown />
-              <CardFace card={{ s: "?", v: "?" }} faceDown />
+              <CardFace card={null} faceDown />
+              <CardFace card={null} faceDown />
             </div>
           )}
         </div>
       </div>
 
+      {/* Hit / Stand action bar */}
+      {playerTurn && (
+        <div
+          style={{ display: "flex", gap: 8 }}
+          role="group"
+          aria-label="Actions blackjack"
+        >
+          <YLButton
+            kind="gold"
+            size="lg"
+            type="button"
+            disabled={busy}
+            onClick={() => actMut.mutate("HIT")}
+            style={{ flex: 1, justifyContent: "center" }}
+          >
+            Tirer · 要牌
+          </YLButton>
+          <YLButton
+            kind="red"
+            size="lg"
+            type="button"
+            disabled={busy}
+            onClick={() => actMut.mutate("STAND")}
+            style={{ flex: 1, justifyContent: "center" }}
+          >
+            Rester · 停牌
+          </YLButton>
+        </div>
+      )}
+
       {/* Result banner */}
-      {result && !dealing && (
+      {resolved && state && (
         <div
           style={{
             padding: "12px 16px",
@@ -285,88 +373,51 @@ export function BlackjackGame() {
           >
             {outcomeLabel()}
           </div>
-          {won && !push && (
+          {won && !push && state.dollarsWon != null && (
             <div
               className="yl-mono"
               style={{ color: "#6dbf9a", fontSize: 18, fontWeight: 700 }}
             >
-              +${result.dollarsWon.toFixed(2)}
+              +${state.dollarsWon.toFixed(2)}
             </div>
           )}
           <div style={{ color: "#8a7953", fontSize: 11, marginTop: 4 }}>
-            {result.chipsBalance} jetons · $
-            {Number(result.dollarsBalance).toFixed(2)}
+            {state.chipsBalance} jetons · $
+            {Number(state.dollarsBalance).toFixed(2)}
           </div>
         </div>
       )}
 
-      {/* Bet */}
-      <div>
-        <div className="yl-caps" style={{ color: "#8a7953", marginBottom: 8 }}>
-          Mise · Jetons
-        </div>
-        <div style={{ display: "flex", gap: 6, marginBottom: 8 }}>
-          {QUICK_BETS.map((v) => (
-            <button
-              key={v}
-              type="button"
-              onClick={() => setBetChips(v)}
-              style={{
-                padding: "6px 12px",
-                borderRadius: 2,
-                cursor: "pointer",
-                background:
-                  betChips === v ? "rgba(212,162,76,0.2)" : "rgba(11,7,6,0.6)",
-                border:
-                  betChips === v
-                    ? "1px solid rgba(212,162,76,0.6)"
-                    : "1px solid rgba(212,162,76,0.2)",
-                color: "#f0c674",
-                fontFamily: "var(--f-mono)",
-                fontSize: 12,
-              }}
-            >
-              {v}
-            </button>
-          ))}
-        </div>
-        <input
-          type="number"
-          min={1}
+      {/* Bet selector (hidden while a hand is in progress) */}
+      {!playerTurn && (
+        <BetSelector
           value={betChips}
-          onChange={(e) => setBetChips(Number(e.target.value))}
-          style={{
-            width: "100%",
-            padding: "8px 12px",
-            background: "rgba(11,7,6,0.8)",
-            border: "1px solid rgba(212,162,76,0.3)",
-            color: "#f0c674",
-            fontFamily: "var(--f-mono)",
-            borderRadius: 2,
-            outline: "none",
-          }}
+          onChange={setBetChips}
+          pointsTotal={pointsTotal}
+          minBet={5}
+          disabled={busy}
         />
-      </div>
+      )}
 
-      <YLButton
-        kind="gold"
-        size="lg"
-        type="button"
-        disabled={mut.isPending || dealing}
-        onClick={() => {
-          setResult(null);
-          mut.mutate();
-        }}
-        style={{ justifyContent: "center" }}
-      >
-        {dealing
-          ? "Distribution…"
-          : mut.isPending
-            ? "Chargement…"
-            : result
+      {!playerTurn && (
+        <YLButton
+          kind="gold"
+          size="lg"
+          type="button"
+          disabled={busy}
+          onClick={() => {
+            setState(null);
+            startMut.mutate();
+          }}
+          style={{ justifyContent: "center" }}
+        >
+          {busy
+            ? "Distribution…"
+            : resolved
               ? "Nouvelle donne"
               : "Distribuer les cartes"}
-      </YLButton>
+        </YLButton>
+      )}
     </div>
   );
 }

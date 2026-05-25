@@ -11,8 +11,8 @@ import {
   pegXY,
   slotLandingXY,
 } from './casino-helpers'
-
-const QUICK_BETS = [5, 10, 25, 50]
+import { BetSelector, maxUnlockedBet } from './BetSelector'
+import { useCasinoWallet } from './useCasinoWallet'
 
 type Result = PlinkoPlayResult
 
@@ -25,7 +25,14 @@ function multColor(m: number): string {
 
 export function PlinkoGame() {
   const qc = useQueryClient()
+  const walletQ = useCasinoWallet()
+  const pointsTotal = walletQ.data?.pointsTotal ?? 0
   const [betChips, setBetChips] = useState(10)
+
+  useEffect(() => {
+    const max = maxUnlockedBet(pointsTotal)
+    if (betChips > max) setBetChips(max)
+  }, [pointsTotal, betChips])
   const [result, setResult] = useState<Result | null>(null)
   const [ball, setBall] = useState({ x: VB.w / 2, y: 8 })
   const [phase, setPhase] = useState<'idle' | 'dropping' | 'done'>('idle')
@@ -243,48 +250,13 @@ export function PlinkoGame() {
         </div>
       )}
 
-      <div>
-        <div className="yl-caps" style={{ color: '#8a7953', marginBottom: 8 }}>
-          Mise · Jetons
-        </div>
-        <div style={{ display: 'flex', gap: 6, marginBottom: 8, flexWrap: 'wrap' }}>
-          {QUICK_BETS.map((v) => (
-            <button
-              key={v}
-              type="button"
-              onClick={() => setBetChips(v)}
-              style={{
-                padding: '6px 12px',
-                borderRadius: 2,
-                cursor: 'pointer',
-                background: betChips === v ? 'rgba(212,162,76,0.2)' : 'rgba(11,7,6,0.6)',
-                border: betChips === v ? '1px solid rgba(212,162,76,0.6)' : '1px solid rgba(212,162,76,0.2)',
-                color: '#f0c674',
-                fontFamily: 'var(--f-mono)',
-                fontSize: 12,
-              }}
-            >
-              {v}
-            </button>
-          ))}
-        </div>
-        <input
-          type="number"
-          min={1}
-          value={betChips}
-          onChange={(e) => setBetChips(Number(e.target.value))}
-          style={{
-            width: '100%',
-            padding: '8px 12px',
-            background: 'rgba(11,7,6,0.8)',
-            border: '1px solid rgba(212,162,76,0.3)',
-            color: '#f0c674',
-            fontFamily: 'var(--f-mono)',
-            borderRadius: 2,
-            outline: 'none',
-          }}
-        />
-      </div>
+      <BetSelector
+        value={betChips}
+        onChange={setBetChips}
+        pointsTotal={pointsTotal}
+        minBet={5}
+        disabled={busy}
+      />
 
       <YLButton
         kind="gold"

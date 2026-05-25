@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useCallback, useEffect, useState } from 'react'
 import { Outlet, useLocation } from 'react-router-dom'
-import { YLSidebar } from './ui'
+import { YLSidebar, YLBottomNav } from './ui'
 import { useAuth } from '../store/auth'
 import { api } from '../services/api'
 import { MobileNavContext } from '../contexts/MobileNavContext'
@@ -20,6 +20,7 @@ export function AppLayout() {
   const [menuOpen, setMenuOpen] = useState(false)
   const openMenu = useCallback(() => setMenuOpen(true), [])
   const closeMenu = useCallback(() => setMenuOpen(false), [])
+  const BOTTOM_NAV_HEIGHT = 60
 
   useEffect(() => {
     setMenuOpen(false)
@@ -42,14 +43,6 @@ export function AppLayout() {
 
   const chips = walletQuery.data?.chipsBalance ?? 0
   const dollars = walletQuery.data?.dollarsBalance ?? 0
-
-  if (isWelcome) {
-    return (
-      <div className="min-h-screen">
-        <Outlet />
-      </div>
-    )
-  }
 
   const sidebar = (
     <YLSidebar
@@ -78,8 +71,23 @@ export function AppLayout() {
   )
 
   return (
-    <MobileNavContext.Provider value={{ isMobile, openMenu }}>
-      <div className="yl-root yl-bg-velvet" style={{ minHeight: '100vh', display: 'flex', position: 'relative' }}>
+    <MobileNavContext.Provider
+      value={{
+        isMobile,
+        openMenu,
+        hasBottomNav: isMobile,
+        bottomInset: isMobile ? BOTTOM_NAV_HEIGHT : 0,
+      }}
+    >
+      <div
+        className={isWelcome ? 'min-h-screen' : 'yl-root yl-bg-velvet'}
+        style={{
+          minHeight: '100vh',
+          display: 'flex',
+          position: 'relative',
+          paddingBottom: isMobile ? `calc(${BOTTOM_NAV_HEIGHT}px + env(safe-area-inset-bottom, 0px))` : 0,
+        }}
+      >
         {isMobile ? (
           <>
             {menuOpen ? (
@@ -125,12 +133,13 @@ export function AppLayout() {
               {sidebar}
             </aside>
           </>
-        ) : (
+        ) : isWelcome ? null : (
           sidebar
         )}
         <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
           <Outlet />
         </div>
+        {isMobile ? <YLBottomNav onMenuClick={openMenu} menuActive={menuOpen} /> : null}
       </div>
     </MobileNavContext.Provider>
   )
