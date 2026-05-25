@@ -6,10 +6,18 @@ type Props = {
   zh?: string
   subtitle?: string
   right?: ReactNode
+  /**
+   * Si défini, le bouton hamburger appelle ce handler.
+   * Sinon, fallback automatique sur MobileNavContext si présent.
+   */
+  onMenuClick?: () => void
+  showMenuButton?: boolean
 }
 
-export function YLTopbar({ title, zh, subtitle, right }: Props) {
+export function YLTopbar({ title, zh, subtitle, right, onMenuClick, showMenuButton }: Props) {
   const mobileNav = useMobileNav()
+  const handler = onMenuClick ?? (mobileNav?.isMobile ? mobileNav.openMenu : undefined)
+  const show = showMenuButton ?? (onMenuClick ? true : Boolean(mobileNav?.isMobile))
 
   return (
     <div
@@ -24,11 +32,11 @@ export function YLTopbar({ title, zh, subtitle, right }: Props) {
         backdropFilter: 'blur(8px)',
       }}
     >
-      {mobileNav?.isMobile ? (
+      {show && handler ? (
         <button
           type="button"
           aria-label="Ouvrir le menu"
-          onClick={mobileNav.openMenu}
+          onClick={handler}
           className="yl-caps"
           style={{
             flexShrink: 0,

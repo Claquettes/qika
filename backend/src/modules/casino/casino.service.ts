@@ -5,8 +5,14 @@ import { CasinoTransaction } from '../database/entities/casino-transaction.entit
 import { CasinoGame, CasinoTransactionType } from '../database/entities/enums';
 import { User } from '../database/entities/user.entity';
 import { PlayGameDto } from './dto/casino.dto';
-
-type Card = { s: string; v: string };
+import type {
+  BlackjackResultPayload,
+  Card,
+  PlayResultDto,
+  PlinkoResultPayload,
+  RouletteResultPayload,
+  SlotsResultPayload,
+} from './dto/play-result.dto';
 
 const SUITS = ['♠', '♥', '♦', '♣'];
 const VALUES = [
@@ -81,7 +87,7 @@ export class CasinoService {
     });
   }
 
-  async play(userId: string, dto: PlayGameDto) {
+  async play(userId: string, dto: PlayGameDto): Promise<PlayResultDto> {
     const user = await this.usersRepository.findOneByOrFail({ id: userId });
     if (user.chipsBalance < dto.betChips) {
       throw new BadRequestException('Not enough chips');
@@ -114,17 +120,21 @@ export class CasinoService {
     ]);
 
     return {
-      multiplier: result.multiplier,
       ...result.metadata,
+      multiplier: result.multiplier,
       dollarsWon,
       chipsBalance: user.chipsBalance,
       dollarsBalance: user.dollarsBalance,
-    };
+    } as PlayResultDto;
   }
 
   private resolveGame(dto: PlayGameDto): {
     multiplier: number;
-    metadata: Record<string, unknown>;
+    metadata:
+      | RouletteResultPayload
+      | BlackjackResultPayload
+      | PlinkoResultPayload
+      | SlotsResultPayload;
   } {
     switch (dto.game) {
       case CasinoGame.ROULETTE: {

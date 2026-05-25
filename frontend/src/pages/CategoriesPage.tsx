@@ -99,7 +99,7 @@ export function CategoriesPage() {
       <form
         onSubmit={submit}
         style={{
-          padding: "12px 28px",
+          padding: "12px clamp(12px, 4vw, 28px)",
           display: "flex",
           gap: 10,
           alignItems: "center",
@@ -133,12 +133,13 @@ export function CategoriesPage() {
 
       <div
         style={{
-          padding: 28,
+          padding: "clamp(12px, 4vw, 28px)",
           display: "grid",
-          gridTemplateColumns: "repeat(3, 1fr)",
+          gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 220px), 1fr))",
           gap: 14,
           flex: 1,
           overflow: "auto",
+          WebkitOverflowScrolling: "touch",
         }}
       >
         {categoriesQ.isLoading ? <YLLoader variant="inline" /> : null}

@@ -1,7 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import type { ReviewMode, ReviewRating } from "../types/review";
-import { PronunciationButton } from "../components/PronunciationButton";
 import {
   YLBalance,
   YLButton,
@@ -22,6 +21,19 @@ type Card = {
   category?: { id: string; name: string };
 };
 type Category = { id: string; name: string };
+
+function speakChinese(text: string) {
+  if (typeof window === "undefined") return;
+  if (!("speechSynthesis" in window)) return;
+  try {
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = "zh-CN";
+    window.speechSynthesis.speak(utterance);
+  } catch {
+    // ignore unsupported environments
+  }
+}
 
 const modeLabel: Record<ReviewMode, string> = {
   FRENCH_TO_CHINESE: "FR → 中",
@@ -98,6 +110,22 @@ export function ReviewPage() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [reveal, current]);
+
+  // Auto-play Chinese pronunciation when the card appears, except when the
+  // mode requires the user to produce the Chinese (FR/EN → 中).
+  const hidesChineseOnFront =
+    mode === "FRENCH_TO_CHINESE" || mode === "ENGLISH_TO_CHINESE";
+  useEffect(() => {
+    if (!current) return;
+    if (hidesChineseOnFront) return;
+    speakChinese(current.simplified);
+  }, [current?.id, hidesChineseOnFront]);
+
+  // Re-read the Chinese word when the answer is revealed.
+  useEffect(() => {
+    if (!reveal || !current) return;
+    speakChinese(current.simplified);
+  }, [reveal, current?.id]);
 
   const chips = walletQ.data?.chipsBalance ?? 0;
   const dollars = walletQ.data?.dollarsBalance ?? 0;
@@ -293,7 +321,7 @@ export function ReviewPage() {
           flexDirection: "column",
           alignItems: "center",
           justifyContent: "center",
-          padding: 28,
+          padding: "clamp(12px, 4vw, 28px)",
           position: "relative",
           minHeight: 0,
         }}
@@ -396,10 +424,29 @@ export function ReviewPage() {
           >
             {front}
           </div>
-          {mode === "AUDIO_TO_MEANING" && current ? (
-            <div style={{ marginTop: 14 }}>
-              <PronunciationButton text={current.simplified} />
-            </div>
+          {(!hidesChineseOnFront || reveal) && current ? (
+            <button
+              type="button"
+              onClick={() => speakChinese(current.simplified)}
+              aria-label="Réécouter le mot en chinois"
+              className="yl-caps"
+              style={{
+                marginTop: 14,
+                padding: "6px 14px",
+                background: "transparent",
+                border: "1px solid rgba(90,68,32,0.45)",
+                color: "#5a4420",
+                borderRadius: 999,
+                cursor: "pointer",
+                fontFamily: "inherit",
+                fontSize: 10,
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 6,
+              }}
+            >
+              🔊 Réécouter
+            </button>
           ) : null}
 
           {reveal ? (
@@ -453,7 +500,7 @@ export function ReviewPage() {
       {/* Rating buttons */}
       <div
         style={{
-          padding: "20px 28px 24px",
+          padding: "16px clamp(12px, 4vw, 28px) 20px",
           borderTop: "1px solid rgba(212,162,76,0.18)",
           background: "rgba(11,7,6,0.5)",
         }}
@@ -461,8 +508,8 @@ export function ReviewPage() {
         <div
           style={{
             display: "grid",
-            gridTemplateColumns: "repeat(4, 1fr)",
-            gap: 10,
+            gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 90px), 1fr))",
+            gap: 8,
           }}
         >
           {ratings.map((r) => (
@@ -473,7 +520,8 @@ export function ReviewPage() {
               disabled={!reveal}
               onClick={() => submit(r.rating)}
               style={{
-                padding: "12px 14px",
+                padding: "10px clamp(8px, 2vw, 14px)",
+                minWidth: 0,
                 background: `linear-gradient(180deg, ${r.c}, ${r.c}cc)`,
                 border: "1px solid rgba(0,0,0,0.3)",
                 borderRadius: 2,

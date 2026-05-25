@@ -2,17 +2,12 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { YLButton } from "../ui/YLButton";
 import { api } from "../../services/api";
+import type { SlotsPlayResult } from "../../types/casino";
 
 const SYMBOLS = ["龙", "金", "🏮", "竹", "鱼"];
 const QUICK_BETS = [5, 10, 25, 50];
 
-type Result = {
-  roll: string[];
-  multiplier: number;
-  dollarsWon: number;
-  chipsBalance: number;
-  dollarsBalance: number;
-};
+type Result = SlotsPlayResult;
 
 function Reel({
   symbol,

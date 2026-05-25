@@ -2,18 +2,18 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { YLButton } from "../ui/YLButton";
 import { api } from "../../services/api";
+import type { RoulettePlayResult } from "../../types/casino";
+import {
+  WHEEL_ORDER,
+  WHEEL_STEP as STEP,
+  wheelIndexOf,
+  wheelRotationDelta,
+} from "./casino-helpers";
 
 const REDS = new Set([
   1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36,
 ]);
 
-/** Ordre européen sur la roue (sens horaire), 37 cases. */
-const WHEEL_ORDER = [
-  0, 32, 15, 19, 4, 21, 2, 25, 17, 34, 6, 27, 13, 36, 11, 30, 8, 23, 10, 5, 24,
-  16, 33, 1, 20, 14, 31, 9, 22, 18, 29, 7, 28, 12, 35, 3, 26,
-] as const;
-
-const STEP = 360 / WHEEL_ORDER.length;
 const SPIN_MS = 3600;
 
 function numColor(n: number): string {
@@ -25,23 +25,7 @@ function numTextColor(n: number): string {
   return n === 0 ? "#6dbf9a" : "#f4ead3";
 }
 
-function wheelRotationDelta(prev: number, winIndex: number) {
-  const targetRem = (((-(winIndex + 0.5) * STEP) % 360) + 360) % 360;
-  const prevRem = ((prev % 360) + 360) % 360;
-  const delta = (targetRem - prevRem + 360) % 360;
-  const spins = 5 + Math.floor(Math.random() * 3);
-  return spins * 360 + delta;
-}
-
-type Result = {
-  number: number;
-  color: string;
-  selection: string;
-  multiplier: number;
-  dollarsWon: number;
-  chipsBalance: number;
-  dollarsBalance: number;
-};
+type Result = RoulettePlayResult;
 
 const BET_TYPES = [
   { key: "rouge", label: "Rouge", zh: "红", mult: "×2", col: "#8a1e1a" },
@@ -76,8 +60,7 @@ export function RouletteGame() {
     },
     onSuccess: (data) => {
       setSpinning(true);
-      const wi = WHEEL_ORDER.findIndex((x) => x === data.number);
-      const idx = wi >= 0 ? wi : 0;
+      const idx = wheelIndexOf(data.number);
       setRotation((prev) => prev + wheelRotationDelta(prev, idx));
       setTimeout(() => {
         setSpinning(false);
