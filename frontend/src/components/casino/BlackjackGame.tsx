@@ -112,57 +112,6 @@ function CardFace({
   );
 }
 
-function Hand({
-  cards,
-  label,
-  total,
-  bust,
-  bj,
-  revealed = true,
-}: {
-  cards: Card[];
-  label: string;
-  zh: string;
-  total: number;
-  bust?: boolean;
-  bj?: boolean;
-  revealed?: boolean;
-}) {
-  return (
-    <div style={{ marginBottom: 16 }}>
-      <div
-        style={{
-          display: "flex",
-          alignItems: "baseline",
-          gap: 8,
-          marginBottom: 10,
-        }}
-      >
-        <span className="yl-caps" style={{ color: "#8a7953", fontSize: 10 }}>
-          {label}
-        </span>
-        {revealed && (
-          <span
-            className="yl-mono"
-            style={{
-              color: bust ? "#c8332c" : bj ? "#f0c674" : "#f4ead3",
-              fontSize: 13,
-              fontWeight: 700,
-            }}
-          >
-            {bust ? "Bust !" : bj ? "Blackjack !" : total}
-          </span>
-        )}
-      </div>
-      <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-        {cards.map((c, i) => (
-          <CardFace key={i} card={c} faceDown={!revealed && i === 0} />
-        ))}
-      </div>
-    </div>
-  );
-}
-
 export function BlackjackGame() {
   const qc = useQueryClient();
   const [betChips, setBetChips] = useState(25);
@@ -178,11 +127,9 @@ export function BlackjackGame() {
       return data as Result;
     },
     onSuccess: (data) => {
+      setResult(data);
       setDealing(true);
-      setTimeout(() => {
-        setDealing(false);
-        setResult(data);
-      }, 800);
+      setTimeout(() => setDealing(false), 950);
       void qc.invalidateQueries({ queryKey: ["casino-wallet"] });
     },
   });
@@ -228,19 +175,19 @@ export function BlackjackGame() {
               荷官
             </span>
           </div>
-          {result && !dealing ? (
-            <Hand
-              cards={result.dealerCards}
-              label="Croupier"
-              zh="荷官"
-              total={result.dealerTotal}
-              bust={result.dBust}
-              revealed
-            />
-          ) : result && dealing ? (
-            <div style={{ display: "flex", gap: 6 }}>
+          {result ? (
+            <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
               {result.dealerCards.map((c, i) => (
-                <CardFace key={i} card={c} faceDown={i === 0} />
+                <div
+                  key={i}
+                  style={{
+                    animation: dealing
+                      ? `yl-card-pop 0.48s ease ${i * 0.09}s both`
+                      : undefined,
+                  }}
+                >
+                  <CardFace card={c} faceDown={i === 0 && dealing} />
+                </div>
               ))}
             </div>
           ) : (
@@ -249,6 +196,18 @@ export function BlackjackGame() {
               <CardFace card={{ s: "?", v: "?" }} faceDown />
             </div>
           )}
+          {result ? (
+            <div
+              className="yl-caps"
+              style={{
+                color: "rgba(212,162,76,0.55)",
+                marginTop: 8,
+                fontSize: 10,
+              }}
+            >
+              {dealing ? "…" : result.dBust ? "Bust" : result.dealerTotal}
+            </div>
+          ) : null}
         </div>
 
         <div
@@ -275,15 +234,33 @@ export function BlackjackGame() {
             </span>
           </div>
           {result ? (
-            <Hand
-              cards={result.playerCards}
-              label="Vous"
-              zh="玩家"
-              total={result.playerTotal}
-              bust={result.pBust}
-              bj={result.pBJ}
-              revealed
-            />
+            <>
+              <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                {result.playerCards.map((c, i) => (
+                  <div
+                    key={i}
+                    style={{
+                      animation: dealing
+                        ? `yl-card-pop 0.48s ease ${0.14 + i * 0.09}s both`
+                        : undefined,
+                    }}
+                  >
+                    <CardFace card={c} />
+                  </div>
+                ))}
+              </div>
+              <div
+                className="yl-mono"
+                style={{
+                  color: result.pBust ? "#c8332c" : result.pBJ ? "#f0c674" : "#f4ead3",
+                  fontSize: 13,
+                  fontWeight: 700,
+                  marginTop: 8,
+                }}
+              >
+                {result.pBust ? "Bust !" : result.pBJ ? "Blackjack !" : result.playerTotal}
+              </div>
+            </>
           ) : (
             <div style={{ display: "flex", gap: 6 }}>
               <CardFace card={{ s: "?", v: "?" }} faceDown />

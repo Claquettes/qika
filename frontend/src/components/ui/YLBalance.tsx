@@ -10,7 +10,16 @@ type Props = {
 export function YLBalance({ chips, dollars, size = 'md' }: Props) {
   const small = size === 'sm'
   return (
-    <div style={{ display: 'flex', gap: small ? 6 : 10, alignItems: 'center' }}>
+    <div
+      style={{
+        display: 'flex',
+        gap: small ? 6 : 10,
+        alignItems: 'center',
+        flexWrap: 'wrap',
+        justifyContent: 'flex-end',
+        rowGap: 6,
+      }}
+    >
       <div
         style={{
           display: 'flex',

@@ -1,2 +1,9 @@
 .env
 .DS_Store
+
+# >>> apogee-claude — config Claude locale (installée via apogee-claude, ne pas versionner)
+.claude-config-backup-*/
+CLAUDE.md
+.claude/
+docs/ai/
+# <<< apogee-claude

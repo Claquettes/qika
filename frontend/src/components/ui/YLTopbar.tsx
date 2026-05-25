@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { useMobileNav } from '../../contexts/MobileNavContext'
 
 type Props = {
   title: string
@@ -8,24 +9,52 @@ type Props = {
 }
 
 export function YLTopbar({ title, zh, subtitle, right }: Props) {
+  const mobileNav = useMobileNav()
+
   return (
     <div
       style={{
-        padding: '18px 28px',
+        padding: '14px clamp(12px, 4vw, 28px)',
         borderBottom: '1px solid rgba(212,162,76,0.18)',
         display: 'flex',
         alignItems: 'center',
-        gap: 16,
+        gap: 12,
+        flexWrap: 'wrap',
         background: 'rgba(11,7,6,0.4)',
         backdropFilter: 'blur(8px)',
       }}
     >
-      <div style={{ flex: 1 }}>
-        <div style={{ display: 'flex', alignItems: 'baseline', gap: 10 }}>
+      {mobileNav?.isMobile ? (
+        <button
+          type="button"
+          aria-label="Ouvrir le menu"
+          onClick={mobileNav.openMenu}
+          className="yl-caps"
+          style={{
+            flexShrink: 0,
+            width: 40,
+            height: 40,
+            borderRadius: 2,
+            border: '1px solid rgba(212,162,76,0.35)',
+            background: 'rgba(11,7,6,0.75)',
+            color: '#f0c674',
+            cursor: 'pointer',
+            fontSize: 18,
+            lineHeight: 1,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          ☰
+        </button>
+      ) : null}
+      <div style={{ flex: 1, minWidth: 'min(100%, 160px)' }}>
+        <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
           <h1
             className="yl-display"
             style={{
-              fontSize: 24,
+              fontSize: 'clamp(1.1rem, 4.2vw, 1.5rem)',
               color: '#f4ead3',
               margin: 0,
               fontWeight: 500,
@@ -34,11 +63,13 @@ export function YLTopbar({ title, zh, subtitle, right }: Props) {
           >
             {title}
           </h1>
-          {zh ? <span className="yl-zh" style={{ fontSize: 15, color: '#8a7953' }}>{zh}</span> : null}
+          {zh ? <span className="yl-zh" style={{ fontSize: 'clamp(12px, 3.5vw, 15px)', color: '#8a7953' }}>{zh}</span> : null}
         </div>
-        {subtitle ? <div style={{ color: '#8a7953', fontSize: 12, marginTop: 2 }}>{subtitle}</div> : null}
+        {subtitle ? (
+          <div style={{ color: '#8a7953', fontSize: 'clamp(10px, 2.8vw, 12px)', marginTop: 2 }}>{subtitle}</div>
+        ) : null}
       </div>
-      {right}
+      {right ? <div style={{ flexShrink: 0 }}>{right}</div> : null}
     </div>
   )
 }

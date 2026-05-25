@@ -15,13 +15,23 @@ describe('CasinoGamePage', () => {
   beforeEach(() => {
     getMock.mockResolvedValue({ data: { chipsBalance: 100, dollarsBalance: 10 } })
     postMock.mockResolvedValue({
-      data: { dollarsWon: 5, chipsBalance: 90, dollarsBalance: 12.5 },
+      data: {
+        roll: ['龙', '金', '竹'],
+        multiplier: 1.5,
+        dollarsWon: 5,
+        chipsBalance: 90,
+        dollarsBalance: 12.5,
+      },
     })
   })
 
-  it('plays game and shows balances', async () => {
-    renderWithProviders(<CasinoGamePage game="SLOTS" />)
-    fireEvent.click(screen.getByRole('button', { name: /Jouer/i }))
-    expect(await screen.findByText(/Gain dollars/i)).toBeInTheDocument()
-  })
+  it(
+    'plays game and shows balances',
+    async () => {
+      renderWithProviders(<CasinoGamePage game="SLOTS" />)
+      fireEvent.click(screen.getByRole('button', { name: /Lancer/i }))
+      expect(await screen.findByText(/\+\$5\.00/, {}, { timeout: 8000 })).toBeInTheDocument()
+    },
+    12_000,
+  )
 })

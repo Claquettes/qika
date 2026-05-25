@@ -55,12 +55,19 @@ export function CasinoGamePage({ game }: { game: Game }) {
         right={<YLBalance chips={chips} dollars={dollars} size="sm" />}
       />
 
-      <div style={{ flex: 1, padding: 24, overflow: "auto" }}>
+      <div
+        style={{
+          flex: 1,
+          padding: "clamp(12px, 4vw, 24px)",
+          overflow: "auto",
+          WebkitOverflowScrolling: "touch",
+        }}
+      >
         <div
           style={{
             maxWidth: 560,
             margin: "0 auto",
-            padding: 24,
+            padding: "clamp(12px, 3.5vw, 24px)",
             background:
               "linear-gradient(180deg, rgba(43,18,20,0.85), rgba(26,10,11,0.95))",
             border: "1px solid rgba(212,162,76,0.25)",
