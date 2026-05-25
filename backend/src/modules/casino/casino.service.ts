@@ -1,10 +1,23 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { randomUUID } from 'crypto';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { CasinoTransaction } from '../database/entities/casino-transaction.entity';
 import { CasinoGame, CasinoTransactionType } from '../database/entities/enums';
 import { User } from '../database/entities/user.entity';
 import { PlayGameDto } from './dto/casino.dto';
+import {
+  BlackjackAction,
+  type BlackjackStateDto,
+} from './dto/blackjack.dto';
+import {
+  BlackjackSessionStore,
+  type BlackjackSession,
+} from './blackjack/blackjack-session.store';
 import type {
   BlackjackResultPayload,
   Card,
@@ -69,6 +82,7 @@ export class CasinoService {
     private readonly usersRepository: Repository<User>,
     @InjectRepository(CasinoTransaction)
     private readonly transactionsRepository: Repository<CasinoTransaction>,
+    private readonly blackjackSessions: BlackjackSessionStore,
   ) {}
 
   async getWallet(userId: string) {
@@ -76,6 +90,7 @@ export class CasinoService {
     return {
       chipsBalance: user.chipsBalance,
       dollarsBalance: user.dollarsBalance,
+      pointsTotal: user.pointsTotal,
     };
   }
 
@@ -88,6 +103,12 @@ export class CasinoService {
   }
 
   async play(userId: string, dto: PlayGameDto): Promise<PlayResultDto> {
+    if (dto.game === CasinoGame.BLACKJACK) {
+      throw new BadRequestException(
+        'Blackjack uses /casino/blackjack/start and /casino/blackjack/action',
+      );
+    }
+
     const user = await this.usersRepository.findOneByOrFail({ id: userId });
     if (user.chipsBalance < dto.betChips) {
       throw new BadRequestException('Not enough chips');
@@ -128,6 +149,182 @@ export class CasinoService {
     } as PlayResultDto;
   }
 
+  async startBlackjack(
+    userId: string,
+    betChips: number,
+  ): Promise<BlackjackStateDto> {
+    const user = await this.usersRepository.findOneByOrFail({ id: userId });
+    if (user.chipsBalance < betChips) {
+      throw new BadRequestException('Not enough chips');
+    }
+
+    user.chipsBalance -= betChips;
+    await this.usersRepository.save(user);
+    await this.transactionsRepository.save(
+      this.transactionsRepository.create({
+        userId,
+        type: CasinoTransactionType.CHIPS_BET,
+        game: CasinoGame.BLACKJACK,
+        chipsAmount: -betChips,
+        dollarsAmount: 0,
+        metadata: { phase: 'start' },
+      }),
+    );
+
+    const deck = shuffledDeck();
+    let cursor = 0;
+    const playerCards: Card[] = [deck[cursor++], deck[cursor++]];
+    const dealerCards: Card[] = [deck[cursor++], deck[cursor++]];
+
+    const playerTotal = handTotal(playerCards);
+    const isBJ = playerTotal === 21;
+    const status: BlackjackSession['status'] = isBJ ? 'PLAYER_BJ' : 'PLAYER_TURN';
+
+    const session: BlackjackSession = {
+      id: randomUUID(),
+      userId,
+      betChips,
+      deck,
+      cursor,
+      playerCards,
+      dealerCards,
+      status,
+      createdAt: Date.now(),
+    };
+    this.blackjackSessions.create(session);
+
+    if (isBJ) {
+      // Auto-resolve immediate blackjack.
+      return this.resolveBlackjack(session, user);
+    }
+
+    return {
+      sessionId: session.id,
+      status,
+      playerCards,
+      dealerCards: [dealerCards[0], null],
+      playerTotal,
+      chipsBalance: user.chipsBalance,
+      dollarsBalance: user.dollarsBalance,
+    };
+  }
+
+  async actBlackjack(
+    userId: string,
+    sessionId: string,
+    action: BlackjackAction,
+  ): Promise<BlackjackStateDto> {
+    const session = this.blackjackSessions.get(sessionId);
+    if (!session || session.userId !== userId) {
+      throw new NotFoundException('Blackjack session not found');
+    }
+    if (session.status !== 'PLAYER_TURN') {
+      throw new BadRequestException('Session is not awaiting player action');
+    }
+
+    if (action === BlackjackAction.HIT) {
+      session.playerCards.push(session.deck[session.cursor++]);
+      const total = handTotal(session.playerCards);
+      if (total > 21) {
+        session.status = 'PLAYER_BUST';
+      } else if (total === 21) {
+        session.status = 'PLAYER_STAND';
+      }
+    } else {
+      session.status = 'PLAYER_STAND';
+    }
+
+    if (session.status === 'PLAYER_TURN') {
+      const bal = await this.balances(userId);
+      return {
+        sessionId: session.id,
+        status: session.status,
+        playerCards: session.playerCards,
+        dealerCards: [session.dealerCards[0], null],
+        playerTotal: handTotal(session.playerCards),
+        chipsBalance: bal.chipsBalance,
+        dollarsBalance: bal.dollarsBalance,
+      };
+    }
+
+    const user = await this.usersRepository.findOneByOrFail({ id: userId });
+    return this.resolveBlackjack(session, user);
+  }
+
+  private async balances(userId: string) {
+    const u = await this.usersRepository.findOneByOrFail({ id: userId });
+    return { chipsBalance: u.chipsBalance, dollarsBalance: u.dollarsBalance };
+  }
+
+  private async resolveBlackjack(
+    session: BlackjackSession,
+    user: User,
+  ): Promise<BlackjackStateDto> {
+    // Dealer draws to 17 unless the player has already busted.
+    const playerBusted = session.status === 'PLAYER_BUST';
+    if (!playerBusted) {
+      while (handTotal(session.dealerCards) < 17) {
+        session.dealerCards.push(session.deck[session.cursor++]);
+      }
+    }
+    const pTotal = handTotal(session.playerCards);
+    const dTotal = handTotal(session.dealerCards);
+    const pBust = pTotal > 21;
+    const dBust = dTotal > 21 && !pBust;
+    const pBJ =
+      session.status === 'PLAYER_BJ' ||
+      (session.playerCards.length === 2 && pTotal === 21);
+
+    let multiplier: number;
+    if (pBust) multiplier = 0;
+    else if (pBJ && dTotal !== 21) multiplier = 2.5;
+    else if (dBust || pTotal > dTotal) multiplier = 2;
+    else if (pTotal === dTotal) multiplier = 1;
+    else multiplier = 0;
+
+    const dollarsWon = Number((session.betChips * multiplier).toFixed(2));
+    user.dollarsBalance = Number((user.dollarsBalance + dollarsWon).toFixed(2));
+    await this.usersRepository.save(user);
+
+    await this.transactionsRepository.save(
+      this.transactionsRepository.create({
+        userId: user.id,
+        type: CasinoTransactionType.DOLLARS_WON,
+        game: CasinoGame.BLACKJACK,
+        chipsAmount: 0,
+        dollarsAmount: dollarsWon,
+        metadata: {
+          playerCards: session.playerCards,
+          dealerCards: session.dealerCards,
+          playerTotal: pTotal,
+          dealerTotal: dTotal,
+          pBust,
+          dBust,
+          pBJ,
+        },
+      }),
+    );
+
+    session.status = 'RESOLVED';
+    this.blackjackSessions.delete(session.id);
+
+    return {
+      sessionId: session.id,
+      status: 'RESOLVED',
+      playerCards: session.playerCards,
+      dealerCards: session.dealerCards,
+      playerTotal: pTotal,
+      dealerTotal: dTotal,
+      pBust,
+      dBust,
+      pBJ,
+      multiplier,
+      dollarsWon,
+      chipsBalance: user.chipsBalance,
+      dollarsBalance: user.dollarsBalance,
+    };
+  }
+
   private resolveGame(dto: PlayGameDto): {
     multiplier: number;
     metadata:
@@ -162,37 +359,6 @@ export class CasinoService {
           multiplier = color === 'red' ? 2 : 0;
         }
         return { multiplier, metadata: { number, color, selection: sel } };
-      }
-
-      case CasinoGame.BLACKJACK: {
-        const deck = shuffledDeck();
-        let idx = 0;
-        const playerCards: Card[] = [deck[idx++], deck[idx++]];
-        const dealerCards: Card[] = [deck[idx++], deck[idx++]];
-        while (handTotal(dealerCards) < 17) dealerCards.push(deck[idx++]);
-        const pTotal = handTotal(playerCards);
-        const dTotal = handTotal(dealerCards);
-        const pBust = pTotal > 21;
-        const dBust = dTotal > 21;
-        const pBJ = playerCards.length === 2 && pTotal === 21;
-        let multiplier: number;
-        if (pBust) multiplier = 0;
-        else if (pBJ && dTotal !== 21) multiplier = 2.5;
-        else if (dBust || pTotal > dTotal) multiplier = 2;
-        else if (pTotal === dTotal) multiplier = 1;
-        else multiplier = 0;
-        return {
-          multiplier,
-          metadata: {
-            playerCards,
-            dealerCards,
-            playerTotal: pTotal,
-            dealerTotal: dTotal,
-            pBust,
-            dBust,
-            pBJ,
-          },
-        };
       }
 
       case CasinoGame.PLINKO: {

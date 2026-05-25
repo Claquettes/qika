@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { YLButton } from "../ui/YLButton";
 import { api } from "../../services/api";
 import type { RoulettePlayResult } from "../../types/casino";
@@ -9,6 +9,8 @@ import {
   wheelIndexOf,
   wheelRotationDelta,
 } from "./casino-helpers";
+import { BetSelector, maxUnlockedBet } from "./BetSelector";
+import { useCasinoWallet } from "./useCasinoWallet";
 
 const REDS = new Set([
   1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36,
@@ -36,14 +38,19 @@ const BET_TYPES = [
   { key: "19-36", label: "19–36", zh: "高", mult: "×2", col: "#5a4420" },
 ];
 
-const QUICK_BETS = [5, 10, 25, 100];
-
 export function RouletteGame() {
   const qc = useQueryClient();
+  const walletQ = useCasinoWallet();
+  const pointsTotal = walletQ.data?.pointsTotal ?? 0;
   const [betType, setBetType] = useState<string>("rouge");
   const [betNumber, setBetNumber] = useState<string>("17");
   const [useNumber, setUseNumber] = useState(false);
   const [betChips, setBetChips] = useState(10);
+
+  useEffect(() => {
+    const max = maxUnlockedBet(pointsTotal);
+    if (betChips > max) setBetChips(max);
+  }, [pointsTotal, betChips]);
   const [result, setResult] = useState<Result | null>(null);
   const [spinning, setSpinning] = useState(false);
   const [rotation, setRotation] = useState(0);
@@ -361,61 +368,13 @@ export function RouletteGame() {
         )}
       </div>
 
-      <div>
-        <div className="yl-caps" style={{ color: "#8a7953", marginBottom: 8 }}>
-          Mise · Jetons
-        </div>
-        <div
-          style={{
-            display: "flex",
-            gap: 6,
-            marginBottom: 8,
-            flexWrap: "wrap",
-            alignItems: "center",
-          }}
-        >
-          {QUICK_BETS.map((v) => (
-            <button
-              key={v}
-              type="button"
-              onClick={() => setBetChips(v)}
-              style={{
-                padding: "6px 10px",
-                borderRadius: 2,
-                cursor: "pointer",
-                background:
-                  betChips === v ? "rgba(212,162,76,0.2)" : "rgba(11,7,6,0.6)",
-                border:
-                  betChips === v
-                    ? "1px solid rgba(212,162,76,0.6)"
-                    : "1px solid rgba(212,162,76,0.2)",
-                color: "#f0c674",
-                fontFamily: "var(--f-mono)",
-                fontSize: 12,
-              }}
-            >
-              {v}
-            </button>
-          ))}
-          <input
-            type="number"
-            min={1}
-            value={betChips}
-            onChange={(e) => setBetChips(Number(e.target.value))}
-            style={{
-              flex: "1 1 120px",
-              minWidth: 80,
-              padding: "6px 10px",
-              background: "rgba(11,7,6,0.8)",
-              border: "1px solid rgba(212,162,76,0.3)",
-              color: "#f0c674",
-              fontFamily: "var(--f-mono)",
-              borderRadius: 2,
-              outline: "none",
-            }}
-          />
-        </div>
-      </div>
+      <BetSelector
+        value={betChips}
+        onChange={setBetChips}
+        pointsTotal={pointsTotal}
+        minBet={5}
+        disabled={mut.isPending || spinning}
+      />
 
       <YLButton
         kind="red"

@@ -17,7 +17,8 @@ type Props = {
 export function YLTopbar({ title, zh, subtitle, right, onMenuClick, showMenuButton }: Props) {
   const mobileNav = useMobileNav()
   const handler = onMenuClick ?? (mobileNav?.isMobile ? mobileNav.openMenu : undefined)
-  const show = showMenuButton ?? (onMenuClick ? true : Boolean(mobileNav?.isMobile))
+  const autoShow = onMenuClick ? true : Boolean(mobileNav?.isMobile) && !mobileNav?.hasBottomNav
+  const show = showMenuButton ?? autoShow
 
   return (
     <div

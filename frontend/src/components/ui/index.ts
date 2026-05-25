@@ -15,5 +15,6 @@ export { YLTabs } from "./YLTabs";
 export { YLProgress } from "./YLProgress";
 export { YLStat } from "./YLStat";
 export { YLSidebar } from "./YLSidebar";
+export { YLBottomNav } from "./YLBottomNav";
 export { YLTopbar } from "./YLTopbar";
 export { YLLoader } from "./YLLoader";

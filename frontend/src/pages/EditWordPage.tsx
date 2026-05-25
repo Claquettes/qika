@@ -80,7 +80,7 @@ export function EditWordPage() {
       }}
     >
       <YLTopbar title="Modifier le mot" zh="编辑" subtitle={form.simplified} />
-      <div style={{ padding: 28, flex: 1, overflow: "auto" }}>
+      <div style={{ padding: "clamp(12px, 4vw, 28px)", flex: 1, overflow: "auto", WebkitOverflowScrolling: "touch" }}>
         <YLFrame pad={24} style={{ maxWidth: 520 }}>
           <form
             onSubmit={submit}
