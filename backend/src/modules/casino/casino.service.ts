@@ -114,7 +114,8 @@ export class CasinoService {
     ]);
 
     return {
-      ...result,
+      multiplier: result.multiplier,
+      ...result.metadata,
       dollarsWon,
       chipsBalance: user.chipsBalance,
       dollarsBalance: user.dollarsBalance,

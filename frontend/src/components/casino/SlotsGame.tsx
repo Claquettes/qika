@@ -5,7 +5,6 @@ import { api } from "../../services/api";
 
 const SYMBOLS = ["龙", "金", "🏮", "竹", "鱼"];
 const QUICK_BETS = [5, 10, 25, 50];
-const REEL_STRIP = [...SYMBOLS, ...SYMBOLS, ...SYMBOLS]; // repeat for seamless scroll
 
 type Result = {
   roll: string[];
@@ -24,7 +23,6 @@ function Reel({
   spinning: boolean;
   delay?: number;
 }) {
-  const symbols = [...SYMBOLS, symbol]; // ensure target is in strip
   return (
     <div
       style={{
@@ -70,15 +68,12 @@ function Reel({
           lineHeight: 1,
           fontFamily: "'Noto Serif SC', serif",
           animation: spinning
-            ? `yl-slot-spin 0.15s linear infinite`
+            ? `yl-slot-spin 0.15s linear ${delay}ms infinite`
             : undefined,
-          animationDelay: `${delay}ms`,
           transition: spinning ? undefined : "none",
         }}
       >
-        {spinning
-          ? SYMBOLS[Math.floor(Math.random() * SYMBOLS.length)]
-          : symbol}
+        {symbol}
       </div>
     </div>
   );
@@ -112,7 +107,7 @@ export function SlotsGame() {
         setDisplayReels((prev) => [data.roll[0], prev[1], prev[2]]);
         clearInterval(spinInterval.current!);
         spinInterval.current = setInterval(() => {
-          setDisplayReels((prev) => [
+          setDisplayReels(() => [
             data.roll[0],
             SYMBOLS[Math.floor(Math.random() * SYMBOLS.length)],
             SYMBOLS[Math.floor(Math.random() * SYMBOLS.length)],
