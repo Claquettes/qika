@@ -133,18 +133,19 @@ export function DashboardPage() {
 
       <div
         style={{
-          padding: 28,
+          padding: "clamp(12px, 4vw, 28px)",
           display: "flex",
           flexDirection: "column",
           gap: 20,
           overflowY: "auto",
           flex: 1,
+          WebkitOverflowScrolling: "touch",
         }}
       >
         <div
           style={{
             display: "grid",
-            gridTemplateColumns: "repeat(4, 1fr)",
+            gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 140px), 1fr))",
             gap: 14,
           }}
         >
@@ -178,7 +179,11 @@ export function DashboardPage() {
         </div>
 
         <div
-          style={{ display: "grid", gridTemplateColumns: "1.1fr 1fr", gap: 16 }}
+          style={{
+            display: "grid",
+            gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 280px), 1fr))",
+            gap: 16,
+          }}
         >
           <YLFrame
             pad={20}
@@ -231,7 +236,7 @@ export function DashboardPage() {
               <div
                 className="yl-display yl-mono"
                 style={{
-                  fontSize: 56,
+                  fontSize: "clamp(40px, 9vw, 56px)",
                   color: "#f0c674",
                   lineHeight: 1,
                   fontWeight: 500,
@@ -366,7 +371,11 @@ export function DashboardPage() {
         </div>
 
         <div
-          style={{ display: "grid", gridTemplateColumns: "1.3fr 1fr", gap: 16 }}
+          style={{
+            display: "grid",
+            gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 300px), 1fr))",
+            gap: 16,
+          }}
         >
           <div
             style={{

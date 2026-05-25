@@ -2,21 +2,9 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { YLButton } from "../ui/YLButton";
 import { api } from "../../services/api";
+import type { BlackjackPlayResult, Card } from "../../types/casino";
 
-type Card = { s: string; v: string };
-type Result = {
-  playerCards: Card[];
-  dealerCards: Card[];
-  playerTotal: number;
-  dealerTotal: number;
-  pBust: boolean;
-  dBust: boolean;
-  pBJ: boolean;
-  multiplier: number;
-  dollarsWon: number;
-  chipsBalance: number;
-  dollarsBalance: number;
-};
+type Result = BlackjackPlayResult;
 
 const QUICK_BETS = [5, 25, 50, 100];
 const RED_SUITS = new Set(["♥", "♦"]);

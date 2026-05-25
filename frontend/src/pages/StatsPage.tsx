@@ -48,12 +48,13 @@ export function StatsPage() {
 
       <div
         style={{
-          padding: 28,
+          padding: "clamp(12px, 4vw, 28px)",
           display: "flex",
           flexDirection: "column",
           gap: 20,
           flex: 1,
           overflow: "auto",
+          WebkitOverflowScrolling: "touch",
         }}
       >
         {overviewQ.isLoading || !s ? <YLLoader variant="inline" /> : null}
@@ -62,7 +63,7 @@ export function StatsPage() {
             <div
               style={{
                 display: "grid",
-                gridTemplateColumns: "repeat(4, 1fr)",
+                gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 140px), 1fr))",
                 gap: 14,
               }}
             >
@@ -122,7 +123,7 @@ export function StatsPage() {
               <div
                 style={{
                   display: "grid",
-                  gridTemplateColumns: "1fr 1fr 1fr",
+                  gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 110px), 1fr))",
                   gap: 16,
                   color: "#bfae84",
                   fontSize: 14,

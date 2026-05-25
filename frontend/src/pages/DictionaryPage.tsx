@@ -13,6 +13,7 @@ import {
   YLLoader,
 } from "../components/ui";
 import { api } from "../services/api";
+import { useIsMobile } from "../hooks/useIsMobile";
 
 type Category = { id: string; name: string };
 
@@ -33,6 +34,7 @@ type Tab = (typeof tabs)[number];
 
 export function DictionaryPage() {
   const navigate = useNavigate();
+  const isMobile = useIsMobile(768);
   const [search, setSearch] = useState("");
   const [activeTab, setActiveTab] = useState<Tab>("Tous");
   const [submittedSearch, setSubmittedSearch] = useState("");
@@ -91,7 +93,7 @@ export function DictionaryPage() {
 
       <div
         style={{
-          padding: "18px 28px 14px",
+          padding: "18px clamp(12px, 4vw, 28px) 14px",
           display: "flex",
           gap: 10,
           alignItems: "center",
@@ -144,24 +146,26 @@ export function DictionaryPage() {
         />
       </div>
 
-      <div style={{ flex: 1, overflowY: "auto", padding: "0 28px 28px" }}>
-        <div
-          style={{
-            display: "grid",
-            gridTemplateColumns: "90px 1fr 120px 80px 100px 52px",
-            padding: "10px 16px",
-            borderBottom: "1px solid rgba(212,162,76,0.2)",
-            color: "#8a7953",
-          }}
-          className="yl-caps"
-        >
-          <span>Chinois</span>
-          <span>Français · Pinyin</span>
-          <span>Catégorie</span>
-          <span>Vues</span>
-          <span>Précision</span>
-          <span />
-        </div>
+      <div style={{ flex: 1, overflowY: "auto", padding: "0 clamp(12px, 4vw, 28px) 28px", WebkitOverflowScrolling: "touch" }}>
+        {!isMobile && (
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "90px 1fr 120px 80px 100px 52px",
+              padding: "10px 16px",
+              borderBottom: "1px solid rgba(212,162,76,0.2)",
+              color: "#8a7953",
+            }}
+            className="yl-caps"
+          >
+            <span>Chinois</span>
+            <span>Français · Pinyin</span>
+            <span>Catégorie</span>
+            <span>Vues</span>
+            <span>Précision</span>
+            <span />
+          </div>
+        )}
         {wordsQ.isLoading ? <YLLoader variant="inline" /> : null}
         {filtered.map((w) => {
           const acc =
@@ -183,8 +187,12 @@ export function DictionaryPage() {
               }}
               style={{
                 display: "grid",
-                gridTemplateColumns: "90px 1fr 120px 80px 100px 52px",
-                padding: "14px 16px",
+                gridTemplateColumns: isMobile
+                  ? "auto 1fr auto"
+                  : "90px 1fr 120px 80px 100px 52px",
+                columnGap: isMobile ? 12 : undefined,
+                rowGap: isMobile ? 6 : undefined,
+                padding: isMobile ? "12px 8px" : "14px 16px",
                 borderBottom: "1px solid rgba(212,162,76,0.08)",
                 alignItems: "center",
                 cursor: "pointer",
@@ -194,7 +202,7 @@ export function DictionaryPage() {
               <div className="yl-zh" style={{ fontSize: 24, color: "#f0c674" }}>
                 {w.simplified}
               </div>
-              <div>
+              <div style={{ minWidth: 0 }}>
                 <div style={{ color: "#f4ead3", fontSize: 14 }}>
                   {w.meaning}
                 </div>
@@ -211,6 +219,8 @@ export function DictionaryPage() {
                   display: "inline-block",
                   width: "fit-content",
                   borderRadius: 2,
+                  gridColumn: isMobile ? "1 / -1" : undefined,
+                  justifySelf: isMobile ? "start" : undefined,
                 }}
                 className="yl-caps"
               >
@@ -218,11 +228,23 @@ export function DictionaryPage() {
               </div>
               <div
                 className="yl-mono"
-                style={{ color: "#bfae84", fontSize: 12 }}
+                style={{
+                  color: "#bfae84",
+                  fontSize: 12,
+                  gridColumn: isMobile ? "1 / 2" : undefined,
+                  textAlign: isMobile ? "center" : undefined,
+                }}
               >
                 {w.timesSeen}
               </div>
-              <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 6,
+                  gridColumn: isMobile ? "2 / 3" : undefined,
+                }}
+              >
                 <YLProgress value={acc / 100} />
                 <span
                   className="yl-mono"
@@ -240,6 +262,8 @@ export function DictionaryPage() {
                   alignItems: "center",
                   gap: 6,
                   justifyContent: "flex-end",
+                  gridColumn: isMobile ? "3 / 4" : undefined,
+                  gridRow: isMobile ? "1 / 2" : undefined,
                 }}
               >
                 <PronunciationButton text={w.simplified} />

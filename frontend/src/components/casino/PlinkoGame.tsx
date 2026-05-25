@@ -2,43 +2,19 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { YLButton } from '../ui/YLButton'
 import { api } from '../../services/api'
+import type { PlinkoPlayResult } from '../../types/casino'
+import {
+  PLINKO_MULTS as MULTS,
+  PLINKO_ROWS as ROWS,
+  PLINKO_VB as VB,
+  colAfterPrefix,
+  pegXY,
+  slotLandingXY,
+} from './casino-helpers'
 
-const ROWS = 6
-const MULTS = [5, 2, 0.5, 0, 0.5, 2, 5]
 const QUICK_BETS = [5, 10, 25, 50]
-const VB = { w: 220, h: 260 }
 
-type Result = {
-  path: string[]
-  slot: number
-  multiplier: number
-  dollarsWon: number
-  chipsBalance: number
-  dollarsBalance: number
-}
-
-function colAfterPrefix(path: string[], len: number) {
-  let c = 0
-  for (let i = 0; i < len && i < path.length; i++) {
-    if (path[i] === 'R') c++
-  }
-  return c
-}
-
-function pegXY(row: number, col: number): { x: number; y: number } {
-  const pegs = row + 2
-  const x = VB.w / 2 + (col - (pegs - 1) / 2) * 22
-  const y = 26 + row * 30
-  return { x, y }
-}
-
-function slotLandingXY(slot: number): { x: number; y: number } {
-  const n = MULTS.length
-  const slotW = (VB.w - 24) / n
-  const x = 12 + slot * slotW + slotW / 2
-  const y = VB.h - 22
-  return { x, y }
-}
+type Result = PlinkoPlayResult
 
 function multColor(m: number): string {
   if (m >= 5) return '#f0c674'

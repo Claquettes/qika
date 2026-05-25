@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Outlet, useLocation } from 'react-router-dom'
 import { YLSidebar } from './ui'
 import { useAuth } from '../store/auth'
@@ -19,6 +19,20 @@ export function AppLayout() {
   const isMobile = useIsMobile(768)
   const [menuOpen, setMenuOpen] = useState(false)
   const openMenu = useCallback(() => setMenuOpen(true), [])
+  const closeMenu = useCallback(() => setMenuOpen(false), [])
+
+  useEffect(() => {
+    setMenuOpen(false)
+  }, [pathname])
+
+  useEffect(() => {
+    if (!menuOpen) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMenuOpen(false)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [menuOpen])
 
   const walletQuery = useQuery({
     queryKey: ['casino-wallet'],
@@ -72,7 +86,7 @@ export function AppLayout() {
               <button
                 type="button"
                 aria-label="Fermer le menu"
-                onClick={() => setMenuOpen(false)}
+                onClick={closeMenu}
                 style={{
                   position: 'fixed',
                   inset: 0,
@@ -85,7 +99,14 @@ export function AppLayout() {
                 }}
               />
             ) : null}
-            <div
+            <aside
+              aria-label="Menu principal"
+              aria-hidden={!menuOpen}
+              onClick={(e) => {
+                if ((e.target as HTMLElement).closest('a')) {
+                  closeMenu()
+                }
+              }}
               style={{
                 position: 'fixed',
                 top: 0,
@@ -98,16 +119,11 @@ export function AppLayout() {
                 transition: 'transform 220ms ease-out',
                 boxShadow: menuOpen ? '8px 0 24px rgba(0,0,0,0.45)' : 'none',
                 overflow: 'auto',
+                pointerEvents: menuOpen ? 'auto' : 'none',
               }}
             >
-              <div
-                onClick={() => setMenuOpen(false)}
-                onKeyDown={(e) => e.key === 'Enter' && setMenuOpen(false)}
-                role="presentation"
-              >
-                {sidebar}
-              </div>
-            </div>
+              {sidebar}
+            </aside>
           </>
         ) : (
           sidebar
