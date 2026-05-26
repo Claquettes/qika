@@ -30,8 +30,8 @@ describe('CasinoGamePage', () => {
     async () => {
       renderWithProviders(<CasinoGamePage game="SLOTS" />)
       fireEvent.click(screen.getByRole('button', { name: /Lancer/i }))
-      expect(await screen.findByText(/\+\$5\.00/, {}, { timeout: 8000 })).toBeInTheDocument()
+      expect(await screen.findByText(/\+\$5\.00/, {}, { timeout: 4000 })).toBeInTheDocument()
     },
-    12_000,
+    6_000,
   )
 })
