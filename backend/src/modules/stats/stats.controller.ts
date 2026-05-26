@@ -1,4 +1,4 @@
-import { Controller, Get, UseGuards } from '@nestjs/common';
+import { Controller, Get, Query, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
@@ -17,7 +17,10 @@ export class StatsController {
   }
 
   @Get('overview')
-  overview(@CurrentUser() user: { sub: string }) {
-    return this.statsService.overview(user.sub);
+  overview(
+    @CurrentUser() user: { sub: string },
+    @Query('range') range?: string,
+  ) {
+    return this.statsService.overview(user.sub, range);
   }
 }

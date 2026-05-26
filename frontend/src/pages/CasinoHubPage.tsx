@@ -68,8 +68,25 @@ export function CasinoHubPage() {
         }
       />
 
-      <div style={{ padding: 28, display: 'flex', flexDirection: 'column', gap: 20, flex: 1, overflow: 'auto' }}>
-        <YLFrame pad={22} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 24 }}>
+      <div
+        style={{
+          padding: 'clamp(12px, 4vw, 28px)',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 20,
+          flex: 1,
+          overflow: 'auto',
+          WebkitOverflowScrolling: 'touch',
+        }}
+      >
+        <YLFrame
+          pad={22}
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))',
+            gap: 24,
+          }}
+        >
           <div>
             <div className="yl-caps" style={{ color: '#8a7953' }}>
               Jetons
@@ -105,7 +122,13 @@ export function CasinoHubPage() {
               </h3>
             </div>
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 14 }}>
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 140px), 1fr))',
+              gap: 14,
+            }}
+          >
             {games.map((g) => (
               <Link key={g.path} to={g.path} style={{ textDecoration: 'none', color: 'inherit' }}>
                 <div

@@ -34,12 +34,19 @@ describe('StatsService', () => {
       select: jest.fn().mockReturnThis(),
       addSelect: jest.fn().mockReturnThis(),
       groupBy: jest.fn().mockReturnThis(),
+      orderBy: jest.fn().mockReturnThis(),
       getRawMany: jest.fn().mockResolvedValue([]),
+      getRawOne: jest.fn().mockResolvedValue({
+        reviewedToday: 0,
+        correctToday: 0,
+        pointsToday: 0,
+      }),
     });
     casinoTransactionsRepository.createQueryBuilder.mockReturnValue({
       select: jest.fn().mockReturnThis(),
       addSelect: jest.fn().mockReturnThis(),
       where: jest.fn().mockReturnThis(),
+      andWhere: jest.fn().mockReturnThis(),
       getRawOne: jest.fn().mockResolvedValue({ chipsNet: 0, dollarsNet: 0 }),
     });
     const moduleRef = await Test.createTestingModule({
@@ -56,6 +63,32 @@ describe('StatsService', () => {
       ],
     }).compile();
     service = moduleRef.get(StatsService);
+  });
+
+  it('returns overview filtered by range with daily timeline', async () => {
+    const result = await service.overview('u1', '7d');
+    expect(result.range).toBe('7d');
+    expect(result.rangeDays).toBe(7);
+    expect(result.reviewCount).toBe(0);
+    expect(result.accuracy).toBe(0);
+    expect(result.dailyTimeline).toHaveLength(7);
+    expect(result.dailyTimeline[0]).toMatchObject({
+      reviewedCount: 0,
+      correctCount: 0,
+      points: 0,
+    });
+  });
+
+  it('falls back to 7d when range is invalid', async () => {
+    const result = await service.overview('u1', 'bogus');
+    expect(result.range).toBe('7d');
+    expect(result.rangeDays).toBe(7);
+  });
+
+  it('supports the all range with no period filter', async () => {
+    const result = await service.overview('u1', 'all');
+    expect(result.range).toBe('all');
+    expect(result.rangeDays).toBeNull();
   });
 
   it('returns dashboard totals', async () => {

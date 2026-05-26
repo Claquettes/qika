@@ -113,7 +113,7 @@ export function AddWordPage() {
     <div className="yl-root yl-bg-velvet" style={{ width: '100%', minHeight: '100%', display: 'flex', flexDirection: 'column' }}>
       <YLTopbar title="Ajouter un mot" zh="添加" subtitle="Saisis en français, chinois ou pinyin" />
 
-      <div style={{ flex: 1, padding: 28, display: 'grid', gridTemplateColumns: '1.2fr 1fr', gap: 20, overflow: 'auto' }}>
+      <div style={{ flex: 1, padding: 'clamp(12px, 4vw, 28px)', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: 20, overflow: 'auto', WebkitOverflowScrolling: 'touch' }}>
         <YLFrame pad={24}>
           <div className="yl-caps" style={{ color: '#8a7953', marginBottom: 20 }}>
             Nouveau mot

@@ -62,7 +62,15 @@ const ratingColor: Record<string, string> = {
 
 type Overview = {
   reviewedCardsToday: number;
+  dailyTimeline: Array<{
+    date: string;
+    reviewedCount: number;
+    correctCount: number;
+    points: number;
+  }>;
 };
+
+const WEEKDAY_LETTERS = ["D", "L", "M", "M", "J", "V", "S"];
 
 export function DashboardPage() {
   const dashboardQ = useQuery({
@@ -98,15 +106,19 @@ export function DashboardPage() {
     month: "short",
   });
 
-  const weekBars = [
-    { d: "L", v: 0.4 },
-    { d: "M", v: 0.55 },
-    { d: "M", v: 0.65 },
-    { d: "J", v: 0.45 },
-    { d: "V", v: Math.max(0.5, sessionProgress) },
-    { d: "S", v: 0.75 },
-    { d: "D", v: 0.55 },
-  ];
+  const timeline = overviewQ.data?.dailyTimeline ?? [];
+  const maxReviewed = timeline.reduce(
+    (max, day) => Math.max(max, day.reviewedCount),
+    0,
+  );
+  const weekBars = timeline.map((day) => {
+    const parsed = new Date(`${day.date}T00:00:00`);
+    return {
+      d: WEEKDAY_LETTERS[parsed.getDay()] ?? "?",
+      v: maxReviewed > 0 ? day.reviewedCount / maxReviewed : 0,
+      count: day.reviewedCount,
+    };
+  });
 
   return (
     <div
@@ -133,18 +145,19 @@ export function DashboardPage() {
 
       <div
         style={{
-          padding: 28,
+          padding: "clamp(12px, 4vw, 28px)",
           display: "flex",
           flexDirection: "column",
           gap: 20,
           overflowY: "auto",
           flex: 1,
+          WebkitOverflowScrolling: "touch",
         }}
       >
         <div
           style={{
             display: "grid",
-            gridTemplateColumns: "repeat(4, 1fr)",
+            gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 140px), 1fr))",
             gap: 14,
           }}
         >
@@ -178,7 +191,11 @@ export function DashboardPage() {
         </div>
 
         <div
-          style={{ display: "grid", gridTemplateColumns: "1.1fr 1fr", gap: 16 }}
+          style={{
+            display: "grid",
+            gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 280px), 1fr))",
+            gap: 16,
+          }}
         >
           <YLFrame
             pad={20}
@@ -231,7 +248,7 @@ export function DashboardPage() {
               <div
                 className="yl-display yl-mono"
                 style={{
-                  fontSize: 56,
+                  fontSize: "clamp(40px, 9vw, 56px)",
                   color: "#f0c674",
                   lineHeight: 1,
                   fontWeight: 500,
@@ -366,7 +383,11 @@ export function DashboardPage() {
         </div>
 
         <div
-          style={{ display: "grid", gridTemplateColumns: "1.3fr 1fr", gap: 16 }}
+          style={{
+            display: "grid",
+            gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 300px), 1fr))",
+            gap: 16,
+          }}
         >
           <div
             style={{

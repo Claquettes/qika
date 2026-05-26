@@ -2,18 +2,13 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { YLButton } from "../ui/YLButton";
 import { api } from "../../services/api";
+import type { SlotsPlayResult } from "../../types/casino";
+import { BetSelector, maxUnlockedBet } from "./BetSelector";
+import { useCasinoWallet } from "./useCasinoWallet";
 
 const SYMBOLS = ["龙", "金", "🏮", "竹", "鱼"];
-const QUICK_BETS = [5, 10, 25, 50];
-const REEL_STRIP = [...SYMBOLS, ...SYMBOLS, ...SYMBOLS]; // repeat for seamless scroll
 
-type Result = {
-  roll: string[];
-  multiplier: number;
-  dollarsWon: number;
-  chipsBalance: number;
-  dollarsBalance: number;
-};
+type Result = SlotsPlayResult;
 
 function Reel({
   symbol,
@@ -24,7 +19,6 @@ function Reel({
   spinning: boolean;
   delay?: number;
 }) {
-  const symbols = [...SYMBOLS, symbol]; // ensure target is in strip
   return (
     <div
       style={{
@@ -70,15 +64,12 @@ function Reel({
           lineHeight: 1,
           fontFamily: "'Noto Serif SC', serif",
           animation: spinning
-            ? `yl-slot-spin 0.15s linear infinite`
+            ? `yl-slot-spin 0.15s linear ${delay}ms infinite`
             : undefined,
-          animationDelay: `${delay}ms`,
           transition: spinning ? undefined : "none",
         }}
       >
-        {spinning
-          ? SYMBOLS[Math.floor(Math.random() * SYMBOLS.length)]
-          : symbol}
+        {symbol}
       </div>
     </div>
   );
@@ -86,7 +77,14 @@ function Reel({
 
 export function SlotsGame() {
   const qc = useQueryClient();
+  const walletQ = useCasinoWallet();
+  const pointsTotal = walletQ.data?.pointsTotal ?? 0;
   const [betChips, setBetChips] = useState(10);
+
+  useEffect(() => {
+    const max = maxUnlockedBet(pointsTotal);
+    if (betChips > max) setBetChips(max);
+  }, [pointsTotal, betChips]);
   const [result, setResult] = useState<Result | null>(null);
   const [spinning, setSpinning] = useState(false);
   const [displayReels, setDisplayReels] = useState(["龙", "龙", "龙"]);
@@ -112,7 +110,7 @@ export function SlotsGame() {
         setDisplayReels((prev) => [data.roll[0], prev[1], prev[2]]);
         clearInterval(spinInterval.current!);
         spinInterval.current = setInterval(() => {
-          setDisplayReels((prev) => [
+          setDisplayReels(() => [
             data.roll[0],
             SYMBOLS[Math.floor(Math.random() * SYMBOLS.length)],
             SYMBOLS[Math.floor(Math.random() * SYMBOLS.length)],
@@ -295,53 +293,13 @@ export function SlotsGame() {
         </div>
       )}
 
-      {/* Mise */}
-      <div>
-        <div className="yl-caps" style={{ color: "#8a7953", marginBottom: 8 }}>
-          Mise · Jetons
-        </div>
-        <div style={{ display: "flex", gap: 6, marginBottom: 8 }}>
-          {QUICK_BETS.map((v) => (
-            <button
-              key={v}
-              type="button"
-              onClick={() => setBetChips(v)}
-              style={{
-                padding: "6px 12px",
-                borderRadius: 2,
-                cursor: "pointer",
-                background:
-                  betChips === v ? "rgba(212,162,76,0.2)" : "rgba(11,7,6,0.6)",
-                border:
-                  betChips === v
-                    ? "1px solid rgba(212,162,76,0.6)"
-                    : "1px solid rgba(212,162,76,0.2)",
-                color: "#f0c674",
-                fontFamily: "var(--f-mono)",
-                fontSize: 12,
-              }}
-            >
-              {v}
-            </button>
-          ))}
-        </div>
-        <input
-          type="number"
-          min={1}
-          value={betChips}
-          onChange={(e) => setBetChips(Number(e.target.value))}
-          style={{
-            width: "100%",
-            padding: "8px 12px",
-            background: "rgba(11,7,6,0.8)",
-            border: "1px solid rgba(212,162,76,0.3)",
-            color: "#f0c674",
-            fontFamily: "var(--f-mono)",
-            borderRadius: 2,
-            outline: "none",
-          }}
-        />
-      </div>
+      <BetSelector
+        value={betChips}
+        onChange={setBetChips}
+        pointsTotal={pointsTotal}
+        minBet={1}
+        disabled={mut.isPending || spinning}
+      />
 
       <YLButton
         kind="red"

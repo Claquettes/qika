@@ -1,11 +1,22 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { YLButton } from "../ui/YLButton";
 import { api } from "../../services/api";
+import type { RoulettePlayResult } from "../../types/casino";
+import {
+  WHEEL_ORDER,
+  WHEEL_STEP as STEP,
+  wheelIndexOf,
+  wheelRotationDelta,
+} from "./casino-helpers";
+import { BetSelector, maxUnlockedBet } from "./BetSelector";
+import { useCasinoWallet } from "./useCasinoWallet";
 
 const REDS = new Set([
   1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36,
 ]);
+
+const SPIN_MS = 3600;
 
 function numColor(n: number): string {
   if (n === 0) return "#2a6b2a";
@@ -13,18 +24,10 @@ function numColor(n: number): string {
 }
 
 function numTextColor(n: number): string {
-  return n === 0 ? "#6dbf9a" : REDS.has(n) ? "#f4ead3" : "#f4ead3";
+  return n === 0 ? "#6dbf9a" : "#f4ead3";
 }
 
-type Result = {
-  number: number;
-  color: string;
-  selection: string;
-  multiplier: number;
-  dollarsWon: number;
-  chipsBalance: number;
-  dollarsBalance: number;
-};
+type Result = RoulettePlayResult;
 
 const BET_TYPES = [
   { key: "rouge", label: "Rouge", zh: "红", mult: "×2", col: "#8a1e1a" },
@@ -35,16 +38,22 @@ const BET_TYPES = [
   { key: "19-36", label: "19–36", zh: "高", mult: "×2", col: "#5a4420" },
 ];
 
-const QUICK_BETS = [5, 10, 25, 100];
-
 export function RouletteGame() {
   const qc = useQueryClient();
+  const walletQ = useCasinoWallet();
+  const pointsTotal = walletQ.data?.pointsTotal ?? 0;
   const [betType, setBetType] = useState<string>("rouge");
   const [betNumber, setBetNumber] = useState<string>("17");
   const [useNumber, setUseNumber] = useState(false);
   const [betChips, setBetChips] = useState(10);
+
+  useEffect(() => {
+    const max = maxUnlockedBet(pointsTotal);
+    if (betChips > max) setBetChips(max);
+  }, [pointsTotal, betChips]);
   const [result, setResult] = useState<Result | null>(null);
   const [spinning, setSpinning] = useState(false);
+  const [rotation, setRotation] = useState(0);
 
   const mut = useMutation({
     mutationFn: async () => {
@@ -58,29 +67,135 @@ export function RouletteGame() {
     },
     onSuccess: (data) => {
       setSpinning(true);
+      const idx = wheelIndexOf(data.number);
+      setRotation((prev) => prev + wheelRotationDelta(prev, idx));
       setTimeout(() => {
         setSpinning(false);
         setResult(data);
-      }, 1200);
+      }, SPIN_MS);
       void qc.invalidateQueries({ queryKey: ["casino-wallet"] });
     },
   });
 
   const won = result && result.multiplier > 0;
-  const grid = [0, ...Array.from({ length: 36 }, (_, i) => i + 1)];
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
-      {/* Number grid */}
-      <div>
-        <div className="yl-caps" style={{ color: "#8a7953", marginBottom: 8 }}>
-          Table · Numéros
+      <div
+        style={{
+          position: "relative",
+          width: "min(100%, 280px)",
+          aspectRatio: "1",
+          margin: "0 auto",
+        }}
+      >
+        <div
+          style={{
+            position: "absolute",
+            top: 6,
+            left: "50%",
+            transform: "translateX(-50%)",
+            zIndex: 4,
+            width: 0,
+            height: 0,
+            borderLeft: "9px solid transparent",
+            borderRight: "9px solid transparent",
+            borderTop: "14px solid #f0c674",
+            filter: "drop-shadow(0 2px 3px rgba(0,0,0,0.6))",
+          }}
+        />
+        <div
+          style={{
+            position: "absolute",
+            inset: "6% 6% 10% 6%",
+            borderRadius: "50%",
+            border: "2px solid rgba(212,162,76,0.45)",
+            boxShadow: "inset 0 0 24px rgba(0,0,0,0.45)",
+            background: "radial-gradient(circle at 45% 40%, #2a1818, #0b0706 72%)",
+            overflow: "hidden",
+          }}
+        >
+          <div
+            style={{
+              position: "absolute",
+              inset: 0,
+              transform: `rotate(${rotation}deg)`,
+              transition: spinning
+                ? `transform ${SPIN_MS}ms cubic-bezier(0.18, 0.85, 0.12, 1)`
+                : "none",
+            }}
+          >
+            {WHEEL_ORDER.map((n, i) => {
+              const ang = i * STEP + STEP / 2;
+              return (
+                <div
+                  key={`${n}-${i}`}
+                  style={{
+                    position: "absolute",
+                    left: "50%",
+                    top: "50%",
+                    width: 0,
+                    height: 0,
+                    transform: `rotate(${ang}deg) translateY(-42%)`,
+                    transformOrigin: "center center",
+                  }}
+                >
+                  <div
+                    style={{
+                      position: "absolute",
+                      left: -13,
+                      top: -10,
+                      width: 26,
+                      height: 20,
+                      borderRadius: 3,
+                      background: numColor(n),
+                      border: "1px solid rgba(0,0,0,0.35)",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      fontSize: n >= 10 ? 9 : 10,
+                      fontWeight: 700,
+                      color: numTextColor(n),
+                      fontFamily: "var(--f-mono), monospace",
+                      boxShadow: "0 1px 3px rgba(0,0,0,0.5)",
+                    }}
+                  >
+                    {n}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
         </div>
+        <div
+          className="yl-caps"
+          style={{
+            position: "absolute",
+            bottom: 0,
+            left: 0,
+            right: 0,
+            textAlign: "center",
+            fontSize: 9,
+            color: "#5c4e33",
+          }}
+        >
+          Bille au sommet · roue européenne
+        </div>
+      </div>
+
+      {spinning && (
+        <div className="yl-caps" style={{ textAlign: "center", color: "#8a7953", fontSize: 11 }}>
+          La roue tourne…
+        </div>
+      )}
+
+      <div style={{ overflowX: "auto", WebkitOverflowScrolling: "touch" }}>
         <div
           style={{
             display: "grid",
-            gridTemplateColumns: "1fr repeat(12, 1fr)",
+            gridTemplateColumns: "1fr repeat(12, minmax(22px, 1fr))",
             gap: 3,
+            minWidth: 280,
           }}
         >
           <div
@@ -146,7 +261,6 @@ export function RouletteGame() {
         </div>
       </div>
 
-      {/* Bet type buttons */}
       <div>
         <div className="yl-caps" style={{ color: "#8a7953", marginBottom: 8 }}>
           Type de mise
@@ -154,7 +268,7 @@ export function RouletteGame() {
         <div
           style={{
             display: "grid",
-            gridTemplateColumns: "repeat(3, 1fr)",
+            gridTemplateColumns: "repeat(auto-fill, minmax(96px, 1fr))",
             gap: 8,
           }}
         >
@@ -254,80 +368,32 @@ export function RouletteGame() {
         )}
       </div>
 
-      {/* Mise */}
-      <div>
-        <div className="yl-caps" style={{ color: "#8a7953", marginBottom: 8 }}>
-          Mise · Jetons
-        </div>
-        <div style={{ display: "flex", gap: 6, marginBottom: 8 }}>
-          {QUICK_BETS.map((v) => (
-            <button
-              key={v}
-              type="button"
-              onClick={() => setBetChips(v)}
-              style={{
-                padding: "6px 10px",
-                borderRadius: 2,
-                cursor: "pointer",
-                background:
-                  betChips === v ? "rgba(212,162,76,0.2)" : "rgba(11,7,6,0.6)",
-                border:
-                  betChips === v
-                    ? "1px solid rgba(212,162,76,0.6)"
-                    : "1px solid rgba(212,162,76,0.2)",
-                color: "#f0c674",
-                fontFamily: "var(--f-mono)",
-                fontSize: 12,
-              }}
-            >
-              {v}
-            </button>
-          ))}
-          <input
-            type="number"
-            min={1}
-            value={betChips}
-            onChange={(e) => setBetChips(Number(e.target.value))}
-            style={{
-              flex: 1,
-              padding: "6px 10px",
-              background: "rgba(11,7,6,0.8)",
-              border: "1px solid rgba(212,162,76,0.3)",
-              color: "#f0c674",
-              fontFamily: "var(--f-mono)",
-              borderRadius: 2,
-              outline: "none",
-            }}
-          />
-        </div>
-      </div>
+      <BetSelector
+        value={betChips}
+        onChange={setBetChips}
+        pointsTotal={pointsTotal}
+        minBet={5}
+        disabled={mut.isPending || spinning}
+      />
 
       <YLButton
         kind="red"
         size="lg"
         type="button"
         disabled={mut.isPending || spinning}
-        onClick={() => mut.mutate()}
+        onClick={() => {
+          setResult(null);
+          mut.mutate();
+        }}
         style={{ justifyContent: "center" }}
       >
-        {spinning ? "···" : mut.isPending ? "Tirage…" : "Lancer la Roulette"}
+        {spinning
+          ? "Roulette…"
+          : mut.isPending
+            ? "Tirage…"
+            : "Lancer la Roulette"}
       </YLButton>
 
-      {/* Result */}
-      {spinning && (
-        <div style={{ textAlign: "center", padding: 20 }}>
-          <div
-            className="yl-zh"
-            style={{
-              fontSize: 48,
-              color: "#d4a24c",
-              animation: "yl-spin-slow 0.4s linear infinite",
-            }}
-          >
-            轮
-          </div>
-        </div>
-      )}
       {result && !spinning && (
         <div
           style={{

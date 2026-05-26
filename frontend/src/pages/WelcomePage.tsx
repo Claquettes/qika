@@ -186,7 +186,7 @@ export function WelcomePage() {
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(3, 1fr)',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 160px), 1fr))',
             gap: 14,
             marginTop: 48,
             width: '100%',

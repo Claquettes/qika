@@ -1,7 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import type { ReviewMode, ReviewRating } from "../types/review";
-import { PronunciationButton } from "../components/PronunciationButton";
 import {
   YLBalance,
   YLButton,
@@ -13,6 +12,7 @@ import {
   YLLoader,
 } from "../components/ui";
 import { api } from "../services/api";
+import { useMobileNav } from "../contexts/MobileNavContext";
 
 type Card = {
   id: string;
@@ -23,10 +23,23 @@ type Card = {
 };
 type Category = { id: string; name: string };
 
+function speakChinese(text: string) {
+  if (typeof window === "undefined") return;
+  if (!("speechSynthesis" in window)) return;
+  try {
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = "zh-CN";
+    window.speechSynthesis.speak(utterance);
+  } catch {
+    // ignore unsupported environments
+  }
+}
+
 const modeLabel: Record<ReviewMode, string> = {
   FRENCH_TO_CHINESE: "FR → 中",
   CHINESE_TO_FRENCH: "中 → FR",
-  ENGLISH_TO_CHINESE: "EN → 中",
+  PINYIN_TO_CHINESE: "Pinyin → 中",
   CHINESE_TO_ENGLISH: "中 → EN",
   AUDIO_TO_MEANING: "Audio → sens",
 };
@@ -99,13 +112,41 @@ export function ReviewPage() {
     return () => window.removeEventListener("keydown", onKey);
   }, [reveal, current]);
 
+  // Auto-play Chinese pronunciation when the card appears, except when the
+  // mode requires the user to produce the Chinese (FR/EN → 中).
+  const hidesChineseOnFront =
+    mode === "FRENCH_TO_CHINESE" ||
+    mode === "PINYIN_TO_CHINESE" ||
+    mode === "AUDIO_TO_MEANING";
+  useEffect(() => {
+    if (!current) return;
+    // Always play the audio when the front of the card appears, unless the
+    // user has to produce the Chinese themselves (FR → 中, Pinyin → 中).
+    const shouldAutoplay =
+      mode === "CHINESE_TO_FRENCH" ||
+      mode === "CHINESE_TO_ENGLISH" ||
+      mode === "AUDIO_TO_MEANING";
+    if (!shouldAutoplay) return;
+    speakChinese(current.simplified);
+  }, [current?.id, mode]);
+
+  // Re-read the Chinese word when the answer is revealed.
+  useEffect(() => {
+    if (!reveal || !current) return;
+    speakChinese(current.simplified);
+  }, [reveal, current?.id]);
+
   const chips = walletQ.data?.chipsBalance ?? 0;
   const dollars = walletQ.data?.dollarsBalance ?? 0;
 
   const front =
-    mode === "FRENCH_TO_CHINESE" || mode === "ENGLISH_TO_CHINESE"
+    mode === "FRENCH_TO_CHINESE"
       ? current?.meaning
-      : current?.simplified;
+      : mode === "PINYIN_TO_CHINESE"
+        ? current?.pinyinTone
+        : mode === "AUDIO_TO_MEANING"
+          ? null
+          : current?.simplified;
 
   const submit = async (rating: ReviewRating) => {
     if (!current) return;
@@ -293,7 +334,7 @@ export function ReviewPage() {
           flexDirection: "column",
           alignItems: "center",
           justifyContent: "center",
-          padding: 28,
+          padding: "clamp(12px, 4vw, 28px)",
           position: "relative",
           minHeight: 0,
         }}
@@ -321,11 +362,13 @@ export function ReviewPage() {
         </div>
 
         <div className="yl-caps" style={{ color: "#8a7953", marginBottom: 18 }}>
-          {mode === "FRENCH_TO_CHINESE" || mode === "ENGLISH_TO_CHINESE"
+          {mode === "FRENCH_TO_CHINESE"
             ? "Traduis en chinois"
-            : mode === "AUDIO_TO_MEANING"
-              ? "Écoute puis devine le sens"
-              : "Traduis en français"}
+            : mode === "PINYIN_TO_CHINESE"
+              ? "Écris le caractère chinois"
+              : mode === "AUDIO_TO_MEANING"
+                ? "Écoute puis devine le sens"
+                : "Traduis en français"}
           {current.category && (
             <span
               style={{
@@ -384,22 +427,44 @@ export function ReviewPage() {
               ? "Question"
               : "À traduire"}
           </div>
-          <div
-            className="yl-display"
-            style={{
-              fontSize: "clamp(28px, 6vw, 48px)",
-              color: "#1a0f0a",
-              fontWeight: 500,
-              lineHeight: 1.1,
-              textAlign: "center",
-            }}
-          >
-            {front}
-          </div>
-          {mode === "AUDIO_TO_MEANING" && current ? (
-            <div style={{ marginTop: 14 }}>
-              <PronunciationButton text={current.simplified} />
+          {front ? (
+            <div
+              className="yl-display"
+              style={{
+                fontSize: "clamp(28px, 6vw, 48px)",
+                color: "#1a0f0a",
+                fontWeight: 500,
+                lineHeight: 1.1,
+                textAlign: "center",
+              }}
+            >
+              {front}
             </div>
+          ) : null}
+          {(!hidesChineseOnFront || mode === "AUDIO_TO_MEANING" || reveal) &&
+          current ? (
+            <button
+              type="button"
+              onClick={() => speakChinese(current.simplified)}
+              aria-label="Réécouter le mot en chinois"
+              className="yl-caps"
+              style={{
+                marginTop: 14,
+                padding: "6px 14px",
+                background: "transparent",
+                border: "1px solid rgba(90,68,32,0.45)",
+                color: "#5a4420",
+                borderRadius: 999,
+                cursor: "pointer",
+                fontFamily: "inherit",
+                fontSize: 10,
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 6,
+              }}
+            >
+              🔊 Réécouter
+            </button>
           ) : null}
 
           {reveal ? (
@@ -453,7 +518,7 @@ export function ReviewPage() {
       {/* Rating buttons */}
       <div
         style={{
-          padding: "20px 28px 24px",
+          padding: "16px clamp(12px, 4vw, 28px) 20px",
           borderTop: "1px solid rgba(212,162,76,0.18)",
           background: "rgba(11,7,6,0.5)",
         }}
@@ -461,8 +526,8 @@ export function ReviewPage() {
         <div
           style={{
             display: "grid",
-            gridTemplateColumns: "repeat(4, 1fr)",
-            gap: 10,
+            gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 90px), 1fr))",
+            gap: 8,
           }}
         >
           {ratings.map((r) => (
@@ -473,7 +538,8 @@ export function ReviewPage() {
               disabled={!reveal}
               onClick={() => submit(r.rating)}
               style={{
-                padding: "12px 14px",
+                padding: "10px clamp(8px, 2vw, 14px)",
+                minWidth: 0,
                 background: `linear-gradient(180deg, ${r.c}, ${r.c}cc)`,
                 border: "1px solid rgba(0,0,0,0.3)",
                 borderRadius: 2,
@@ -538,125 +604,89 @@ function FilterBar({
   training: boolean;
   setTraining: (v: boolean) => void;
 }) {
-  return (
-    <div
-      style={{
-        padding: "8px 28px",
-        borderBottom: "1px solid rgba(212,162,76,0.1)",
-        display: "flex",
-        flexDirection: "column",
-        gap: 8,
-      }}
-    >
-      {/* Mode pills */}
-      <div
-        style={{
-          display: "flex",
-          gap: 6,
-          flexWrap: "wrap",
-          alignItems: "center",
-        }}
-      >
-        <span
-          className="yl-caps"
-          style={{ color: "#5c4e33", fontSize: 9, marginRight: 2 }}
-        >
-          Sens
-        </span>
-        {(Object.keys(modeLabel) as ReviewMode[]).map((m) => (
-          <button
-            key={m}
-            type="button"
-            onClick={() => setMode(m)}
-            style={{
-              padding: "4px 10px",
-              borderRadius: 999,
-              fontSize: 11,
-              cursor: "pointer",
-              background: mode === m ? "rgba(212,162,76,0.2)" : "transparent",
-              border:
-                mode === m
-                  ? "1px solid rgba(212,162,76,0.5)"
-                  : "1px solid rgba(212,162,76,0.15)",
-              color: mode === m ? "#f0c674" : "#8a7953",
-              fontFamily: "inherit",
-              transition: "all 150ms",
-            }}
-          >
-            {modeLabel[m]}
-          </button>
-        ))}
-      </div>
+  const nav = useMobileNav();
+  const isMobile = nav?.isMobile ?? false;
+  const [open, setOpen] = useState(false);
 
-      {/* Category + training pills */}
+  const categoryName =
+    categoryId === null
+      ? "Tous"
+      : (categories.find((c) => c.id === categoryId)?.name ?? "Tous");
+
+  return (
+    <>
       <div
         style={{
+          padding: isMobile ? "8px 14px" : "8px 28px",
+          borderBottom: "1px solid rgba(212,162,76,0.1)",
           display: "flex",
-          gap: 6,
-          flexWrap: "wrap",
           alignItems: "center",
+          gap: 8,
+          flexWrap: "wrap",
         }}
       >
-        <span
-          className="yl-caps"
-          style={{ color: "#5c4e33", fontSize: 9, marginRight: 2 }}
-        >
-          Thème
-        </span>
         <button
           type="button"
-          onClick={() => setCategoryId(null)}
+          onClick={() => setOpen(true)}
+          aria-label="Ouvrir les filtres"
           style={{
-            padding: "4px 10px",
+            display: "inline-flex",
+            alignItems: "center",
+            gap: 8,
+            padding: "6px 12px",
             borderRadius: 999,
-            fontSize: 11,
+            background: "rgba(212,162,76,0.12)",
+            border: "1px solid rgba(212,162,76,0.35)",
+            color: "#f0c674",
             cursor: "pointer",
-            background:
-              categoryId === null ? "rgba(212,162,76,0.2)" : "transparent",
-            border:
-              categoryId === null
-                ? "1px solid rgba(212,162,76,0.5)"
-                : "1px solid rgba(212,162,76,0.15)",
-            color: categoryId === null ? "#f0c674" : "#8a7953",
             fontFamily: "inherit",
+            fontSize: 11,
           }}
+          className="yl-caps"
         >
-          Tous
+          <span aria-hidden style={{ fontSize: 12 }}>⚙</span> Filtres
         </button>
-        {categories.map((c) => (
-          <button
-            key={c.id}
-            type="button"
-            onClick={() => setCategoryId(c.id)}
-            style={{
-              padding: "4px 10px",
-              borderRadius: 999,
-              fontSize: 11,
-              cursor: "pointer",
-              background:
-                categoryId === c.id ? "rgba(212,162,76,0.2)" : "transparent",
-              border:
-                categoryId === c.id
-                  ? "1px solid rgba(212,162,76,0.5)"
-                  : "1px solid rgba(212,162,76,0.15)",
-              color: categoryId === c.id ? "#f0c674" : "#8a7953",
-              fontFamily: "inherit",
-            }}
-          >
-            {c.name}
-          </button>
-        ))}
         <div
           style={{
-            width: 1,
-            height: 14,
-            background: "rgba(212,162,76,0.2)",
-            margin: "0 2px",
+            display: "flex",
+            gap: 6,
+            alignItems: "center",
+            flexWrap: "wrap",
+            color: "#8a7953",
+            fontSize: 11,
           }}
-        />
+        >
+          <span
+            style={{
+              padding: "3px 8px",
+              borderRadius: 999,
+              border: "1px solid rgba(212,162,76,0.2)",
+              color: "#bfae84",
+            }}
+          >
+            {modeLabel[mode]}
+          </span>
+          <span
+            style={{
+              padding: "3px 8px",
+              borderRadius: 999,
+              border: "1px solid rgba(212,162,76,0.2)",
+              color: "#bfae84",
+              maxWidth: 160,
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+              whiteSpace: "nowrap",
+            }}
+          >
+            {categoryName}
+          </span>
+        </div>
+        <div style={{ flex: 1 }} />
         <button
           type="button"
           onClick={() => setTraining(!training)}
+          aria-pressed={training}
+          aria-label="Basculer mode entraînement libre"
           style={{
             padding: "4px 10px",
             borderRadius: 999,
@@ -665,13 +695,265 @@ function FilterBar({
             background: training ? "rgba(74,157,124,0.2)" : "transparent",
             border: training
               ? "1px solid rgba(74,157,124,0.5)"
-              : "1px solid rgba(212,162,76,0.15)",
+              : "1px solid rgba(212,162,76,0.2)",
             color: training ? "#6dbf9a" : "#8a7953",
             fontFamily: "inherit",
           }}
         >
           ⚡ Libre
         </button>
+      </div>
+
+      {open ? (
+        <FilterSheet
+          isMobile={isMobile}
+          onClose={() => setOpen(false)}
+          mode={mode}
+          setMode={setMode}
+          categories={categories}
+          categoryId={categoryId}
+          setCategoryId={setCategoryId}
+          training={training}
+          setTraining={setTraining}
+        />
+      ) : null}
+    </>
+  );
+}
+
+// ── Filter sheet / modal ─────────────────────────────────────────────────────
+function FilterSheet({
+  isMobile,
+  onClose,
+  mode,
+  setMode,
+  categories,
+  categoryId,
+  setCategoryId,
+  training,
+  setTraining,
+}: {
+  isMobile: boolean;
+  onClose: () => void;
+  mode: ReviewMode;
+  setMode: (m: ReviewMode) => void;
+  categories: Category[];
+  categoryId: string | null;
+  setCategoryId: (id: string | null) => void;
+  training: boolean;
+  setTraining: (v: boolean) => void;
+}) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [onClose]);
+
+  const pillStyle = (active: boolean, kind: "gold" | "jade" = "gold") => ({
+    padding: "6px 12px",
+    borderRadius: 999,
+    fontSize: 12,
+    cursor: "pointer",
+    background: active
+      ? kind === "jade"
+        ? "rgba(74,157,124,0.2)"
+        : "rgba(212,162,76,0.2)"
+      : "transparent",
+    border: active
+      ? kind === "jade"
+        ? "1px solid rgba(74,157,124,0.5)"
+        : "1px solid rgba(212,162,76,0.5)"
+      : "1px solid rgba(212,162,76,0.18)",
+    color: active ? (kind === "jade" ? "#6dbf9a" : "#f0c674") : "#bfae84",
+    fontFamily: "inherit" as const,
+    transition: "all 150ms",
+  });
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Filtres de révision"
+      onClick={onClose}
+      style={{
+        position: "fixed",
+        inset: 0,
+        background: "rgba(11,7,6,0.7)",
+        backdropFilter: "blur(4px)",
+        zIndex: 100,
+        display: "flex",
+        alignItems: isMobile ? "flex-end" : "center",
+        justifyContent: "center",
+        padding: isMobile ? 0 : 24,
+      }}
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        style={{
+          background: "linear-gradient(180deg, #1a0f0a 0%, #110907 100%)",
+          border: "1px solid rgba(212,162,76,0.35)",
+          borderRadius: isMobile ? "12px 12px 0 0" : 6,
+          boxShadow: "0 20px 60px rgba(0,0,0,0.6)",
+          width: isMobile ? "100%" : "min(520px, 92vw)",
+          maxHeight: isMobile ? "85vh" : "85vh",
+          overflowY: "auto",
+          padding: "20px 22px",
+          display: "flex",
+          flexDirection: "column",
+          gap: 18,
+        }}
+      >
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 12,
+          }}
+        >
+          <div>
+            <div
+              className="yl-caps"
+              style={{ color: "#8a7953", fontSize: 10 }}
+            >
+              复习 · Filtres
+            </div>
+            <div
+              style={{
+                color: "#f0c674",
+                fontSize: 16,
+                fontFamily: "inherit",
+                marginTop: 2,
+              }}
+            >
+              Configurer la session
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Fermer"
+            style={{
+              background: "transparent",
+              border: "1px solid rgba(212,162,76,0.25)",
+              color: "#bfae84",
+              width: 32,
+              height: 32,
+              borderRadius: 999,
+              cursor: "pointer",
+              fontFamily: "inherit",
+              fontSize: 14,
+            }}
+          >
+            ✕
+          </button>
+        </div>
+
+        <section style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+          <span
+            className="yl-caps"
+            style={{ color: "#8a7953", fontSize: 10 }}
+          >
+            Sens de traduction
+          </span>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+            {(Object.keys(modeLabel) as ReviewMode[]).map((m) => (
+              <button
+                key={m}
+                type="button"
+                onClick={() => setMode(m)}
+                style={pillStyle(mode === m)}
+              >
+                {modeLabel[m]}
+              </button>
+            ))}
+          </div>
+        </section>
+
+        <section style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+          <span
+            className="yl-caps"
+            style={{ color: "#8a7953", fontSize: 10 }}
+          >
+            Thème
+          </span>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+            <button
+              type="button"
+              onClick={() => setCategoryId(null)}
+              style={pillStyle(categoryId === null)}
+            >
+              Tous
+            </button>
+            {categories.map((c) => (
+              <button
+                key={c.id}
+                type="button"
+                onClick={() => setCategoryId(c.id)}
+                style={pillStyle(categoryId === c.id)}
+              >
+                {c.name}
+              </button>
+            ))}
+          </div>
+        </section>
+
+        <section style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+          <span
+            className="yl-caps"
+            style={{ color: "#8a7953", fontSize: 10 }}
+          >
+            Mode de session
+          </span>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+            <button
+              type="button"
+              onClick={() => setTraining(false)}
+              style={pillStyle(!training)}
+            >
+              SRS (cartes dues)
+            </button>
+            <button
+              type="button"
+              onClick={() => setTraining(true)}
+              style={pillStyle(training, "jade")}
+            >
+              ⚡ Entraînement libre
+            </button>
+          </div>
+          <p
+            style={{
+              color: "#6d5f43",
+              fontSize: 11,
+              margin: 0,
+              lineHeight: 1.4,
+            }}
+          >
+            {training
+              ? "Toutes les cartes du thème, sans planification SRS."
+              : "Uniquement les cartes dues d'après la planification SRS."}
+          </p>
+        </section>
+
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "flex-end",
+            gap: 8,
+            paddingTop: 4,
+          }}
+        >
+          <YLButton kind="gold" size="sm" onClick={onClose}>
+            Appliquer
+          </YLButton>
+        </div>
       </div>
     </div>
   );
