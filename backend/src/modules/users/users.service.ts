@@ -10,6 +10,10 @@ export class UsersService {
     private readonly usersRepository: Repository<User>,
   ) {}
 
+  async deleteMe(userId: string) {
+    await this.usersRepository.delete({ id: userId });
+  }
+
   async getMe(userId: string) {
     const user = await this.usersRepository.findOneByOrFail({ id: userId });
     return {

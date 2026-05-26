@@ -37,6 +37,15 @@ export class StatsService {
     private readonly casinoTransactionsRepository: Repository<CasinoTransaction>,
   ) {}
 
+  async publicStats() {
+    const [totalReviews, totalUsers, totalWords] = await Promise.all([
+      this.reviewEventsRepository.count(),
+      this.usersRepository.count(),
+      this.wordsRepository.count(),
+    ]);
+    return { totalReviews, totalUsers, totalWords };
+  }
+
   async dashboard(userId: string) {
     const [user, totalWords, wordsDueToday, hardestWords, recentActivity, modeStats] =
       await Promise.all([

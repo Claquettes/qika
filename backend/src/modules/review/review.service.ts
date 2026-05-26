@@ -67,7 +67,7 @@ export class ReviewService {
     }
     return qb
       .orderBy('word.nextReviewAt', 'ASC')
-      .addOrderBy('word.difficultyScore', 'DESC')
+      .addOrderBy('RANDOM()')
       .limit(limit)
       .getMany();
   }

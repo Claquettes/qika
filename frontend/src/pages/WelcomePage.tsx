@@ -22,9 +22,38 @@ type Overview = {
   chipsNet: number
 }
 
+type PublicStats = {
+  totalReviews: number
+  totalUsers: number
+  totalWords: number
+}
+
 export function WelcomePage() {
   const navigate = useNavigate()
   const { logout } = useAuth()
+
+  const deleteAccount = async () => {
+    if (
+      !window.confirm(
+        'Supprimer définitivement ton compte ? Toutes tes révisions et ton dictionnaire seront effacés.',
+      )
+    ) {
+      return
+    }
+    try {
+      await api.delete('/users/me')
+      logout()
+      navigate('/login', { replace: true })
+    } catch {
+      window.alert('Échec de la suppression. Réessaie plus tard.')
+    }
+  }
+
+  const publicStatsQ = useQuery({
+    queryKey: ['public-stats'],
+    queryFn: async () => (await api.get<PublicStats>('/stats/public')).data,
+    staleTime: 60_000,
+  })
 
   const dashboardQ = useQuery({
     queryKey: ['stats-dashboard'],
@@ -89,6 +118,23 @@ export function WelcomePage() {
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
           <YLBalance chips={chips} dollars={dollars} />
+          <button
+            type="button"
+            className="yl-caps"
+            onClick={() => void deleteAccount()}
+            title="Supprimer mon compte"
+            style={{
+              padding: '8px 12px',
+              background: 'transparent',
+              border: '1px solid rgba(200,51,44,0.35)',
+              color: '#c8332c',
+              borderRadius: 2,
+              cursor: 'pointer',
+              fontSize: 9,
+            }}
+          >
+            Supprimer mon compte
+          </button>
           <button
             type="button"
             className="yl-caps"
@@ -173,6 +219,28 @@ export function WelcomePage() {
         >
           Révise ton vocabulaire chinois, gagne des jetons à chaque bonne réponse, puis tente ta chance au casino impérial.
         </div>
+
+        {publicStatsQ.data ? (
+          <div
+            className="yl-caps"
+            style={{
+              color: '#d4a24c',
+              fontSize: 11,
+              marginBottom: 24,
+              letterSpacing: '0.2em',
+              textAlign: 'center',
+              position: 'relative',
+              zIndex: 2,
+            }}
+          >
+            <span style={{ color: '#f0c674', fontSize: 18, fontFamily: 'inherit', fontWeight: 600 }}>
+              {publicStatsQ.data.totalReviews.toLocaleString('fr-FR')}
+            </span>{' '}
+            mots révisés par{' '}
+            <span style={{ color: '#f0c674' }}>{publicStatsQ.data.totalUsers.toLocaleString('fr-FR')}</span>{' '}
+            apprenants
+          </div>
+        ) : null}
 
         <div style={{ display: 'flex', gap: 14, position: 'relative', zIndex: 2 }}>
           <YLButton kind="gold" size="lg" icon={<YlIcons.Book s={14} />} onClick={() => navigate('/review')}>
