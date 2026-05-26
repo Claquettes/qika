@@ -15,11 +15,16 @@ import { api } from '../services/api'
 
 type Category = { id: string; name: string }
 
+type HskLevel = 1 | 2 | 3
+
 type Suggestion = {
   simplified: string
   pinyinTone: string
   pinyinPlain: string
   meaning: string
+  partOfSpeech?: string | null
+  theme?: string | null
+  hskLevel?: HskLevel | null
 }
 
 function Field({
@@ -70,14 +75,26 @@ export function AddWordPage() {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const [query, setQuery] = useState('')
+  const [hskFilter, setHskFilter] = useState<HskLevel | null>(null)
   const [suggestions, setSuggestions] = useState<Suggestion[]>([])
-  const [form, setForm] = useState({
+  const [form, setForm] = useState<{
+    simplified: string
+    pinyinPlain: string
+    pinyinTone: string
+    meaning: string
+    notes: string
+    categoryId: string
+    partOfSpeech: string | null
+    hskLevel: HskLevel | null
+  }>({
     simplified: '',
     pinyinPlain: '',
     pinyinTone: '',
     meaning: '',
     notes: '',
     categoryId: '',
+    partOfSpeech: null,
+    hskLevel: null,
   })
 
   const categoriesQ = useQuery({
@@ -88,7 +105,16 @@ export function AddWordPage() {
   const createMut = useMutation({
     mutationFn: async () => {
       const catId = form.categoryId || categoriesQ.data?.[0]?.id
-      await api.post('/vocabulary', { ...form, categoryId: catId })
+      await api.post('/vocabulary', {
+        simplified: form.simplified,
+        pinyinPlain: form.pinyinPlain,
+        pinyinTone: form.pinyinTone,
+        meaning: form.meaning,
+        notes: form.notes,
+        categoryId: catId,
+        partOfSpeech: form.partOfSpeech ?? undefined,
+        hskLevel: form.hskLevel ?? undefined,
+      })
     },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['vocabulary'] })
@@ -96,8 +122,29 @@ export function AddWordPage() {
     },
   })
 
+  const importHskMut = useMutation({
+    mutationFn: async (hskLevel: HskLevel) => {
+      const { data } = await api.post<{ imported: number; skipped: number; total: number; hskLevel: HskLevel }>(
+        '/vocabulary/import-hsk',
+        { hskLevel },
+      )
+      return data
+    },
+    onSuccess: (data) => {
+      void queryClient.invalidateQueries({ queryKey: ['vocabulary'] })
+      window.alert(
+        `HSK ${data.hskLevel} importé · ${data.imported} ajoutés, ${data.skipped} déjà présents (${data.total} au total).`,
+      )
+    },
+    onError: () => {
+      window.alert("Échec de l'import HSK. Réessaie plus tard.")
+    },
+  })
+
   const suggest = async () => {
-    const { data } = await api.get<Suggestion[]>('/chinese-dictionary/suggest', { params: { query } })
+    const { data } = await api.get<Suggestion[]>('/chinese-dictionary/suggest', {
+      params: { query, hskLevel: hskFilter ?? undefined },
+    })
     setSuggestions(data)
   }
 
@@ -117,6 +164,39 @@ export function AddWordPage() {
         <YLFrame pad={24}>
           <div className="yl-caps" style={{ color: '#8a7953', marginBottom: 20 }}>
             Nouveau mot
+          </div>
+
+          <div style={{ marginBottom: 18 }}>
+            <div className="yl-caps" style={{ color: '#8a7953', marginBottom: 8 }}>
+              Import express · HSK complet
+            </div>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              {([1, 2, 3] as HskLevel[]).map((lvl) => (
+                <YLButton
+                  key={lvl}
+                  type="button"
+                  kind="gold"
+                  size="sm"
+                  disabled={importHskMut.isPending}
+                  onClick={() => {
+                    if (
+                      window.confirm(
+                        `Importer tout le vocabulaire HSK ${lvl} dans ton dictionnaire ?`,
+                      )
+                    ) {
+                      importHskMut.mutate(lvl)
+                    }
+                  }}
+                >
+                  {importHskMut.isPending && importHskMut.variables === lvl
+                    ? `Import HSK ${lvl}…`
+                    : `+ HSK ${lvl}`}
+                </YLButton>
+              ))}
+            </div>
+            <div style={{ color: '#5c4e33', fontSize: 11, marginTop: 6 }}>
+              Ajoute en un clic tous les mots du niveau choisi (les doublons sont ignorés).
+            </div>
           </div>
 
           <div style={{ marginBottom: 14 }}>
@@ -141,6 +221,33 @@ export function AddWordPage() {
               <YLButton type="button" kind="ink" size="md" onClick={() => void suggest()}>
                 Suggestions
               </YLButton>
+            </div>
+            <div style={{ display: 'flex', gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
+              <span className="yl-caps" style={{ color: '#8a7953', alignSelf: 'center', fontSize: 10 }}>
+                Niveau HSK
+              </span>
+              {([null, 1, 2, 3] as (HskLevel | null)[]).map((lvl) => {
+                const active = hskFilter === lvl
+                return (
+                  <button
+                    key={String(lvl)}
+                    type="button"
+                    onClick={() => setHskFilter(lvl)}
+                    style={{
+                      padding: '3px 10px',
+                      borderRadius: 999,
+                      fontSize: 11,
+                      cursor: 'pointer',
+                      background: active ? 'rgba(212,162,76,0.2)' : 'transparent',
+                      border: active ? '1px solid rgba(212,162,76,0.5)' : '1px solid rgba(212,162,76,0.18)',
+                      color: active ? '#f0c674' : '#bfae84',
+                      fontFamily: 'inherit',
+                    }}
+                  >
+                    {lvl === null ? 'Tous' : `HSK ${lvl}`}
+                  </button>
+                )
+              })}
             </div>
           </div>
 
@@ -202,15 +309,21 @@ export function AddWordPage() {
                 <button
                   key={s.simplified}
                   type="button"
-                  onClick={() =>
+                  onClick={() => {
+                    const matchedCat = s.theme
+                      ? categories.find((c) => c.name === s.theme)
+                      : undefined
                     setForm({
                       ...form,
                       simplified: s.simplified,
                       pinyinTone: s.pinyinTone,
                       pinyinPlain: s.pinyinPlain,
                       meaning: s.meaning,
+                      partOfSpeech: s.partOfSpeech ?? null,
+                      hskLevel: s.hskLevel ?? null,
+                      categoryId: matchedCat?.id ?? form.categoryId,
                     })
-                  }
+                  }}
                   style={{
                     width: '100%',
                     padding: '10px 12px',
@@ -232,6 +345,11 @@ export function AddWordPage() {
                     <div style={{ fontSize: 13, color: '#f4ead3' }}>{s.meaning}</div>
                     <div style={{ fontSize: 11, marginTop: 1 }}>
                       <YLPinyin text={s.pinyinTone} tone={t} />
+                    </div>
+                    <div style={{ display: 'flex', gap: 6, marginTop: 4, fontSize: 10, color: '#8a7953' }}>
+                      {s.hskLevel ? <span>HSK {s.hskLevel}</span> : null}
+                      {s.partOfSpeech ? <span>· {s.partOfSpeech.toLowerCase()}</span> : null}
+                      {s.theme ? <span>· {s.theme}</span> : null}
                     </div>
                   </div>
                   {sel ? <YlIcons.Check s={14} style={{ color: '#6dbf9a' }} /> : null}

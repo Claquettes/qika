@@ -25,3 +25,25 @@ export enum CasinoTransactionType {
   CHIPS_BET = 'CHIPS_BET',
   DOLLARS_WON = 'DOLLARS_WON',
 }
+
+export enum HskLevel {
+  HSK1 = 1,
+  HSK2 = 2,
+  HSK3 = 3,
+}
+
+export enum PartOfSpeech {
+  NOUN = 'NOUN',
+  VERB = 'VERB',
+  ADJECTIVE = 'ADJECTIVE',
+  ADVERB = 'ADVERB',
+  PRONOUN = 'PRONOUN',
+  NUMBER = 'NUMBER',
+  MEASURE_WORD = 'MEASURE_WORD',
+  PARTICLE = 'PARTICLE',
+  CONJUNCTION = 'CONJUNCTION',
+  PREPOSITION = 'PREPOSITION',
+  INTERJECTION = 'INTERJECTION',
+  PROPER_NOUN = 'PROPER_NOUN',
+  EXPRESSION = 'EXPRESSION',
+}

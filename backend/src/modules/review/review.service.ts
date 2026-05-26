@@ -6,6 +6,7 @@ import { DailyStat } from '../database/entities/daily-stat.entity';
 import { ReviewEvent } from '../database/entities/review-event.entity';
 import {
   CasinoTransactionType,
+  HskLevel,
   ReviewRating,
 } from '../database/entities/enums';
 import { User } from '../database/entities/user.entity';
@@ -46,6 +47,7 @@ export class ReviewService {
     categoryId?: string,
     training = false,
     limit = 30,
+    hskLevel?: HskLevel,
   ) {
     const now = new Date();
     const qb = this.wordsRepository
@@ -59,6 +61,9 @@ export class ReviewService {
     }
     if (categoryId) {
       qb.andWhere('word.categoryId = :categoryId', { categoryId });
+    }
+    if (hskLevel) {
+      qb.andWhere('word.hskLevel = :hskLevel', { hskLevel });
     }
     return qb
       .orderBy('word.nextReviewAt', 'ASC')

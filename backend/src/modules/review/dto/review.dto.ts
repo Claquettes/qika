@@ -1,6 +1,14 @@
-import { Transform } from 'class-transformer';
-import { IsBoolean, IsEnum, IsOptional, IsString } from 'class-validator';
-import { ReviewMode, ReviewRating } from '../../database/entities/enums';
+import { Transform, Type } from 'class-transformer';
+import {
+  IsBoolean,
+  IsEnum,
+  IsInt,
+  IsOptional,
+  IsString,
+  Max,
+  Min,
+} from 'class-validator';
+import { HskLevel, ReviewMode, ReviewRating } from '../../database/entities/enums';
 
 export class ReviewSessionQueryDto {
   @IsEnum(ReviewMode)
@@ -9,6 +17,13 @@ export class ReviewSessionQueryDto {
   @IsOptional()
   @IsString()
   categoryId?: string;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(3)
+  @Type(() => Number)
+  hskLevel?: HskLevel;
 
   @IsOptional()
   @IsBoolean()

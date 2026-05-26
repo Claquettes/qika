@@ -1,6 +1,9 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import { HSK_CORPUS } from '../chinese-dictionary/hsk';
+import { Category } from '../database/entities/category.entity';
+import { HskLevel } from '../database/entities/enums';
 import { VocabularyWord } from '../database/entities/vocabulary-word.entity';
 import {
   CreateVocabularyDto,
@@ -13,6 +16,8 @@ export class VocabularyService {
   constructor(
     @InjectRepository(VocabularyWord)
     private readonly wordsRepository: Repository<VocabularyWord>,
+    @InjectRepository(Category)
+    private readonly categoriesRepository: Repository<Category>,
   ) {}
 
   list(userId: string, query: VocabularyQueryDto) {
@@ -23,6 +28,10 @@ export class VocabularyService {
 
     if (query.categoryId) {
       qb.andWhere('word.categoryId = :categoryId', { categoryId: query.categoryId });
+    }
+
+    if (query.hskLevel) {
+      qb.andWhere('word.hskLevel = :hskLevel', { hskLevel: query.hskLevel });
     }
 
     if (query.search) {
@@ -61,6 +70,8 @@ export class VocabularyService {
         pinyinPlain,
         meaning: dto.meaning,
         notes: dto.notes ?? null,
+        hskLevel: dto.hskLevel ?? null,
+        partOfSpeech: dto.partOfSpeech ?? null,
         unlockedAt: dto.unlockedAt ? new Date(dto.unlockedAt) : now,
         nextReviewAt: now,
       }),
@@ -79,6 +90,8 @@ export class VocabularyService {
       pinyinPlain,
       meaning: dto.meaning,
       notes: dto.notes ?? null,
+      hskLevel: dto.hskLevel ?? word.hskLevel,
+      partOfSpeech: dto.partOfSpeech ?? word.partOfSpeech,
       unlockedAt: dto.unlockedAt ? new Date(dto.unlockedAt) : word.unlockedAt,
     });
     return this.wordsRepository.save(word);
@@ -86,5 +99,67 @@ export class VocabularyService {
 
   remove(userId: string, id: string) {
     return this.wordsRepository.delete({ id, userId });
+  }
+
+  async importHsk(userId: string, hskLevel: HskLevel) {
+    const entries = HSK_CORPUS.filter((e) => e.hskLevel === hskLevel);
+    if (entries.length === 0) {
+      throw new BadRequestException('No entries for this HSK level');
+    }
+
+    const categories = await this.categoriesRepository.find();
+    const categoryByName = new Map(categories.map((c) => [c.name, c]));
+    const fallbackCategory = categories[0];
+    if (!fallbackCategory) {
+      throw new BadRequestException('No category available — please seed categories first');
+    }
+
+    const existing = await this.wordsRepository.find({
+      where: { userId },
+      select: ['simplified', 'pinyinPlain'],
+    });
+    const existingKeys = new Set(
+      existing.map((w) => `${w.simplified}|${w.pinyinPlain}`),
+    );
+
+    const now = new Date();
+    const toInsert: VocabularyWord[] = [];
+    let skipped = 0;
+    for (const entry of entries) {
+      const key = `${entry.simplified}|${entry.pinyinPlain}`;
+      if (existingKeys.has(key)) {
+        skipped += 1;
+        continue;
+      }
+      existingKeys.add(key);
+      const category = categoryByName.get(entry.theme) ?? fallbackCategory;
+      toInsert.push(
+        this.wordsRepository.create({
+          userId,
+          categoryId: category.id,
+          simplified: entry.simplified,
+          traditional: entry.traditional ?? null,
+          pinyinTone: entry.pinyinTone,
+          pinyinPlain: entry.pinyinPlain,
+          meaning: entry.meaningFr,
+          notes: null,
+          hskLevel: entry.hskLevel,
+          partOfSpeech: entry.partOfSpeech,
+          unlockedAt: now,
+          nextReviewAt: now,
+        }),
+      );
+    }
+
+    if (toInsert.length > 0) {
+      await this.wordsRepository.save(toInsert, { chunk: 100 });
+    }
+
+    return {
+      hskLevel,
+      imported: toInsert.length,
+      skipped,
+      total: entries.length,
+    };
   }
 }

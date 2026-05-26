@@ -21,6 +21,8 @@ export class ReviewController {
       user.sub,
       query.categoryId,
       query.training,
+      undefined,
+      query.hskLevel,
     );
   }
 

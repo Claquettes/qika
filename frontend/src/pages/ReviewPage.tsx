@@ -20,8 +20,10 @@ type Card = {
   pinyinTone: string;
   meaning: string;
   category?: { id: string; name: string };
+  hskLevel?: 1 | 2 | 3 | null;
 };
 type Category = { id: string; name: string };
+type HskFilter = 1 | 2 | 3 | null;
 
 function speakChinese(text: string) {
   if (typeof window === "undefined") return;
@@ -61,6 +63,7 @@ export function ReviewPage() {
   const queryClient = useQueryClient();
   const [mode, setMode] = useState<ReviewMode>("FRENCH_TO_CHINESE");
   const [categoryId, setCategoryId] = useState<string | null>(null);
+  const [hskLevel, setHskLevel] = useState<HskFilter>(null);
   const [training, setTraining] = useState(false);
   const [index, setIndex] = useState(0);
   const [reveal, setReveal] = useState(false);
@@ -82,11 +85,16 @@ export function ReviewPage() {
   });
 
   const sessionQ = useQuery({
-    queryKey: ["review-session", mode, categoryId, training],
+    queryKey: ["review-session", mode, categoryId, training, hskLevel],
     queryFn: async () =>
       (
         await api.get<Card[]>("/review/session", {
-          params: { mode, categoryId: categoryId ?? undefined, training },
+          params: {
+            mode,
+            categoryId: categoryId ?? undefined,
+            training,
+            hskLevel: hskLevel ?? undefined,
+          },
         })
       ).data,
   });
@@ -99,7 +107,7 @@ export function ReviewPage() {
     setIndex(0);
     setReveal(false);
     setSessionStats({ correct: 0, wrong: 0 });
-  }, [mode, categoryId, training]);
+  }, [mode, categoryId, training, hskLevel]);
 
   useEffect(() => {
     const onKey = (e: globalThis.KeyboardEvent) => {
@@ -195,6 +203,8 @@ export function ReviewPage() {
           categories={categories}
           categoryId={categoryId}
           setCategoryId={setCategoryId}
+          hskLevel={hskLevel}
+          setHskLevel={setHskLevel}
           training={training}
           setTraining={setTraining}
         />
@@ -278,6 +288,8 @@ export function ReviewPage() {
         categories={categories}
         categoryId={categoryId}
         setCategoryId={setCategoryId}
+        hskLevel={hskLevel}
+        setHskLevel={setHskLevel}
         training={training}
         setTraining={setTraining}
       />
@@ -593,6 +605,8 @@ function FilterBar({
   categories,
   categoryId,
   setCategoryId,
+  hskLevel,
+  setHskLevel,
   training,
   setTraining,
 }: {
@@ -601,6 +615,8 @@ function FilterBar({
   categories: Category[];
   categoryId: string | null;
   setCategoryId: (id: string | null) => void;
+  hskLevel: HskFilter;
+  setHskLevel: (lvl: HskFilter) => void;
   training: boolean;
   setTraining: (v: boolean) => void;
 }) {
@@ -680,6 +696,16 @@ function FilterBar({
           >
             {categoryName}
           </span>
+          <span
+            style={{
+              padding: "3px 8px",
+              borderRadius: 999,
+              border: "1px solid rgba(212,162,76,0.2)",
+              color: "#bfae84",
+            }}
+          >
+            {hskLevel === null ? "HSK · tous" : `HSK ${hskLevel}`}
+          </span>
         </div>
         <div style={{ flex: 1 }} />
         <button
@@ -713,6 +739,8 @@ function FilterBar({
           categories={categories}
           categoryId={categoryId}
           setCategoryId={setCategoryId}
+          hskLevel={hskLevel}
+          setHskLevel={setHskLevel}
           training={training}
           setTraining={setTraining}
         />
@@ -730,6 +758,8 @@ function FilterSheet({
   categories,
   categoryId,
   setCategoryId,
+  hskLevel,
+  setHskLevel,
   training,
   setTraining,
 }: {
@@ -740,6 +770,8 @@ function FilterSheet({
   categories: Category[];
   categoryId: string | null;
   setCategoryId: (id: string | null) => void;
+  hskLevel: HskFilter;
+  setHskLevel: (lvl: HskFilter) => void;
   training: boolean;
   setTraining: (v: boolean) => void;
 }) {
@@ -872,6 +904,27 @@ function FilterSheet({
                 style={pillStyle(mode === m)}
               >
                 {modeLabel[m]}
+              </button>
+            ))}
+          </div>
+        </section>
+
+        <section style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+          <span
+            className="yl-caps"
+            style={{ color: "#8a7953", fontSize: 10 }}
+          >
+            Niveau HSK
+          </span>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+            {([null, 1, 2, 3] as HskFilter[]).map((lvl) => (
+              <button
+                key={String(lvl)}
+                type="button"
+                onClick={() => setHskLevel(lvl)}
+                style={pillStyle(hskLevel === lvl)}
+              >
+                {lvl === null ? "Tous" : `HSK ${lvl}`}
               </button>
             ))}
           </div>

@@ -14,6 +14,7 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import {
   CreateVocabularyDto,
+  ImportHskDto,
   UpdateVocabularyDto,
   VocabularyQueryDto,
 } from './dto/vocabulary.dto';
@@ -42,6 +43,11 @@ export class VocabularyController {
   @Post()
   create(@CurrentUser() user: { sub: string }, @Body() dto: CreateVocabularyDto) {
     return this.vocabularyService.create(user.sub, dto);
+  }
+
+  @Post('import-hsk')
+  importHsk(@CurrentUser() user: { sub: string }, @Body() dto: ImportHskDto) {
+    return this.vocabularyService.importHsk(user.sub, dto.hskLevel);
   }
 
   @Patch(':id')

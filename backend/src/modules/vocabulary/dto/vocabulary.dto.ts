@@ -1,11 +1,16 @@
 import { Type } from 'class-transformer';
 import {
   IsDateString,
+  IsEnum,
   IsIn,
+  IsInt,
   IsOptional,
   IsString,
+  Max,
+  Min,
   MinLength,
 } from 'class-validator';
+import { HskLevel, PartOfSpeech } from '../../database/entities/enums';
 
 export class CreateVocabularyDto {
   @IsString()
@@ -36,11 +41,30 @@ export class CreateVocabularyDto {
   categoryId!: string;
 
   @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(3)
+  @Type(() => Number)
+  hskLevel?: HskLevel;
+
+  @IsOptional()
+  @IsEnum(PartOfSpeech)
+  partOfSpeech?: PartOfSpeech;
+
+  @IsOptional()
   @IsDateString()
   unlockedAt?: string;
 }
 
 export class UpdateVocabularyDto extends CreateVocabularyDto {}
+
+export class ImportHskDto {
+  @IsInt()
+  @Min(1)
+  @Max(3)
+  @Type(() => Number)
+  hskLevel!: HskLevel;
+}
 
 export class VocabularyQueryDto {
   @IsOptional()
@@ -50,6 +74,13 @@ export class VocabularyQueryDto {
   @IsOptional()
   @IsString()
   categoryId?: string;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(3)
+  @Type(() => Number)
+  hskLevel?: HskLevel;
 
   @IsOptional()
   @IsIn(['newest', 'oldest', 'hardest', 'mostReviewed'])

@@ -1,15 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { DUOLINGO_CHINESE_LEVELS } from './duolingo-chinese-seed';
-import {
-  STARTER_DICTIONARY,
-  StarterEntry,
-} from './starter-dictionary';
-
-/** Suggestions : starter + cartes type Duolingo (nourriture, nationalités, professions). */
-const SUGGEST_CORPUS: StarterEntry[] = [
-  ...STARTER_DICTIONARY,
-  ...DUOLINGO_CHINESE_LEVELS.flatMap((l) => l.entries),
-];
+import { HskLevel } from '../database/entities/enums';
+import { HSK_CORPUS, HskEntry } from './hsk';
 
 const normalizeText = (value: string) =>
   value
@@ -18,15 +9,44 @@ const normalizeText = (value: string) =>
     .toLowerCase()
     .replace(/\s+/g, '');
 
+export type SuggestionDto = {
+  simplified: string;
+  traditional?: string;
+  pinyinTone: string;
+  pinyinPlain: string;
+  meaning: string;
+  meaningFr: string;
+  meaningEn: string;
+  partOfSpeech: HskEntry['partOfSpeech'];
+  theme: HskEntry['theme'];
+  hskLevel: HskLevel;
+};
+
+const toDto = (entry: HskEntry): SuggestionDto => ({
+  simplified: entry.simplified,
+  traditional: entry.traditional,
+  pinyinTone: entry.pinyinTone,
+  pinyinPlain: entry.pinyinPlain,
+  meaning: entry.meaningFr,
+  meaningFr: entry.meaningFr,
+  meaningEn: entry.meaningEn,
+  partOfSpeech: entry.partOfSpeech,
+  theme: entry.theme,
+  hskLevel: entry.hskLevel,
+});
+
 @Injectable()
 export class ChineseDictionaryService {
-  suggest(query: string): StarterEntry[] {
+  suggest(query: string, hskLevel?: HskLevel): SuggestionDto[] {
     const q = normalizeText(query);
     if (!q) {
       return [];
     }
 
-    return SUGGEST_CORPUS.filter((entry) => {
+    return HSK_CORPUS.filter((entry) => {
+      if (hskLevel && entry.hskLevel !== hskLevel) {
+        return false;
+      }
       const meaningFr = entry.meaningFr.toLowerCase();
       const meaningEn = entry.meaningEn.toLowerCase();
       return (
@@ -37,10 +57,7 @@ export class ChineseDictionaryService {
         normalizeText(meaningEn).includes(q)
       );
     })
-      .slice(0, 10)
-      .map((entry) => ({
-        ...entry,
-        meaning: entry.meaningFr,
-      }));
+      .slice(0, 20)
+      .map(toDto);
   }
 }

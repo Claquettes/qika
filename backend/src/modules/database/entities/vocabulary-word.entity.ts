@@ -9,6 +9,7 @@ import {
   UpdateDateColumn,
 } from 'typeorm';
 import { Category } from './category.entity';
+import { HskLevel, PartOfSpeech } from './enums';
 import { ReviewEvent } from './review-event.entity';
 import { User } from './user.entity';
 
@@ -43,6 +44,12 @@ export class VocabularyWord {
 
   @Column({ type: 'varchar', nullable: true })
   audioUrl!: string | null;
+
+  @Column({ type: 'int', nullable: true })
+  hskLevel!: HskLevel | null;
+
+  @Column({ type: 'varchar', nullable: true })
+  partOfSpeech!: PartOfSpeech | null;
 
   @Column({ type: 'timestamp' })
   unlockedAt!: Date;
