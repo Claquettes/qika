@@ -22,6 +22,10 @@ export type BlackjackSession = {
 
 const SESSION_TTL_MS = 30 * 60 * 1000;
 
+// Sessions are stored in process memory. This means:
+// - All active sessions are lost on backend restart (player loses their bet).
+// - Horizontal scaling (multiple instances) will break session continuity.
+// For production with more than one instance, replace with a shared store (e.g. Redis).
 @Injectable()
 export class BlackjackSessionStore {
   private readonly sessions = new Map<string, BlackjackSession>();
