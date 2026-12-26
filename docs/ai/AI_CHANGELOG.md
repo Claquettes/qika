@@ -20,6 +20,16 @@ Une entrée par changement, pas par session. Ne jamais y écrire de secret ni de
 
 ---
 
+## 2026-12-26 — [update] Page promo : cartes à faire défiler
+- **Branche** : feat/mobile-redesign
+- **Changement** : les sept cartes défilent au clic, au swipe ou au clavier. Accroche courte « Simple, efficace et open source. », bloc « Ordi et mobile (PWA) » à la place de « Au bon moment ». La page s'affiche aussi en local sur `/promo/`.
+- **Fichiers** : `frontend/promo/` (index.html, promo.css, promo.js).
+- **Tests** : `src/promo.test.ts` (clic, swipe, geste interrompu, CSP) ; clic, swipe, geste court, geste interrompu et clavier vérifiés dans le navigateur.
+- **Doc** : aucune.
+- **Sécurité** : audit sans défaut. Script statique sans donnée externe, servi par la même origine, conforme à la CSP.
+
+---
+
 ## 2026-12-26 — [feature] Paramètres, HSK 1 à 6, déploiement et page de présentation
 - **Branche** : feat/mobile-redesign
 - **Changement** : page Paramètres (prénom, langue français ou anglais, thème clair, sombre ou système), prénom et niveau affichés en bas de la barre latérale. Menus déroulants dessinés pour l'appli (liste ancrée sur ordinateur, panneau du bas sur téléphone). Listes HSK 1 à 6 complètes (5 001 entrées, version 2.0), avec formes traditionnelles. Page de présentation, images de production et `deploy.sh`. Dépendances à jour, Node 24, dépendances inutilisées retirées. Le démarrage local n'efface plus jamais de données : il vidait mots et révisions dès qu'une catégorie personnalisée existait.

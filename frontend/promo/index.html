@@ -18,7 +18,8 @@
     <link rel="icon" href="/favicon.ico" sizes="32x32" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <link rel="stylesheet" href="/promo.css" />
+    <link rel="stylesheet" href="promo.css" />
+    <script src="promo.js" defer></script>
   </head>
   <body>
     <header class="bar">
@@ -40,20 +41,46 @@
       <section class="hero">
         <div>
           <h1>Le chinois, une carte après l’autre.</h1>
-          <p class="lead">
-            Quelques minutes par jour suffisent. Qika te montre chaque mot juste avant que tu l’oublies.
-          </p>
+          <p class="lead">Simple, efficace et open source.</p>
           <a class="button" href="/start">Créer un compte</a>
         </div>
-        <div class="deck" aria-hidden="true">
-          <i></i>
-          <i></i>
-          <div class="card">
-            <p class="question">professeur</p>
-            <p class="zh" lang="zh-Hans">老师</p>
-            <p class="pinyin">lǎoshī</p>
-          </div>
-        </div>
+        <button class="deck intro" type="button">
+          <span class="card" data-depth="0">
+            <span class="question">professeur</span>
+            <span class="zh" lang="zh-Hans">老师</span>
+            <span class="pinyin">lǎoshī</span>
+          </span>
+          <span class="card" data-depth="1">
+            <span class="question">ami</span>
+            <span class="zh" lang="zh-Hans">朋友</span>
+            <span class="pinyin">péngyou</span>
+          </span>
+          <span class="card" data-depth="2">
+            <span class="question">thé</span>
+            <span class="zh" lang="zh-Hans">茶</span>
+            <span class="pinyin">chá</span>
+          </span>
+          <span class="card" data-depth="3">
+            <span class="question">étudier</span>
+            <span class="zh" lang="zh-Hans">学习</span>
+            <span class="pinyin">xuéxí</span>
+          </span>
+          <span class="card" data-depth="3">
+            <span class="question">chat</span>
+            <span class="zh" lang="zh-Hans">猫</span>
+            <span class="pinyin">māo</span>
+          </span>
+          <span class="card" data-depth="3">
+            <span class="question">merci</span>
+            <span class="zh" lang="zh-Hans">谢谢</span>
+            <span class="pinyin">xièxie</span>
+          </span>
+          <span class="card" data-depth="3">
+            <span class="question">pomme</span>
+            <span class="zh" lang="zh-Hans">苹果</span>
+            <span class="pinyin">píngguǒ</span>
+          </span>
+        </button>
       </section>
 
       <section class="points">
@@ -63,14 +90,14 @@
           <p>5 000 mots, du niveau 1 au niveau 6, traduits en français. Ajoute les tiens quand tu veux.</p>
         </div>
         <div>
-          <p class="zh" lang="zh-Hans" aria-hidden="true">忆</p>
-          <h2>Au bon moment</h2>
-          <p>Un mot facile s’éloigne, un mot difficile revient vite. Tu révises ce qui compte.</p>
+          <p class="zh" lang="zh-Hans" aria-hidden="true">机</p>
+          <h2>Ordi et mobile (PWA)</h2>
+          <p>Dans le navigateur sur ordinateur, installée comme une appli sur téléphone.</p>
         </div>
         <div>
           <p class="zh" lang="zh-Hans" aria-hidden="true">听</p>
           <h2>À lire et à écouter</h2>
-          <p>Caractères, pinyin et prononciation, dans le sens que tu choisis, sur ordinateur et téléphone.</p>
+          <p>Caractères, pinyin et prononciation, dans le sens que tu choisis.</p>
         </div>
       </section>
     </main>
