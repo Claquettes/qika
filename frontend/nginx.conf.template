@@ -1,0 +1,61 @@
+# ${APP_HOST} and ${SITE_HOST} are filled in when the container starts.
+# `add_header` in a location cancels the inherited ones: each one includes them again.
+server_tokens off;
+gzip on;
+gzip_vary on;
+gzip_min_length 1024;
+gzip_proxied any;
+gzip_types text/css application/javascript application/json image/svg+xml application/manifest+json;
+
+# The app, and its API under /api.
+server {
+    listen 8080 default_server;
+    server_name ${APP_HOST};
+    root /srv/app;
+    include /etc/nginx/security-headers.conf;
+
+    location /healthz {
+        access_log off;
+        default_type text/plain;
+        return 200 "ok\n";
+    }
+
+    location /api/ {
+        client_max_body_size 64k;
+        proxy_pass http://api:3000/;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    }
+
+    location /assets/ {
+        include /etc/nginx/security-headers.conf;
+        add_header Cache-Control "public, max-age=31536000, immutable";
+        try_files $uri =404;
+    }
+
+    location / {
+        include /etc/nginx/security-headers.conf;
+        add_header Cache-Control "no-cache";
+        try_files $uri /index.html;
+    }
+}
+
+# The promo page.
+server {
+    listen 8080;
+    server_name ${SITE_HOST};
+    root /srv/promo;
+    include /etc/nginx/security-headers.conf;
+
+    location = /start {
+        return 302 https://${APP_HOST}/login?register;
+    }
+
+    location = /login {
+        return 302 https://${APP_HOST}/login;
+    }
+
+    location / {
+        try_files $uri $uri/ =404;
+    }
+}

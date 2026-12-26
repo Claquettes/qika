@@ -1,3 +1,5 @@
+import type { Text } from '../i18n'
+
 export type ReviewMode =
   | 'CHINESE_TO_FRENCH'
   | 'FRENCH_TO_CHINESE'
@@ -7,7 +9,7 @@ export type ReviewMode =
 
 export type ReviewRating = 'AGAIN' | 'HARD' | 'GOOD' | 'EASY'
 
-export const modeLabels: Record<ReviewMode, string> = {
+export const modeLabels: Record<ReviewMode, Text> = {
   FRENCH_TO_CHINESE: 'Français → chinois',
   CHINESE_TO_FRENCH: 'Chinois → français',
   PINYIN_TO_CHINESE: 'Pinyin → chinois',
@@ -15,7 +17,7 @@ export const modeLabels: Record<ReviewMode, string> = {
   AUDIO_TO_MEANING: 'Audio → sens',
 }
 
-export const ratingLabels: Record<ReviewRating, string> = {
+export const ratingLabels: Record<ReviewRating, Text> = {
   AGAIN: 'Encore',
   HARD: 'Difficile',
   GOOD: 'Bien',

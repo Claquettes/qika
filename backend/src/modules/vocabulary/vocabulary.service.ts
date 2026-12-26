@@ -1,7 +1,7 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
-import { HSK_CORPUS } from '../chinese-dictionary/hsk';
+import { In, Repository } from 'typeorm';
+import { HSK_CORPUS, wordKey } from '../chinese-dictionary/hsk';
 import { Category } from '../database/entities/category.entity';
 import { HskLevel } from '../database/entities/enums';
 import { VocabularyWord } from '../database/entities/vocabulary-word.entity';
@@ -46,17 +46,28 @@ export class VocabularyService {
     else if (query.sort === 'mostReviewed') qb.orderBy('word.timesSeen', 'DESC');
     else qb.orderBy('word.createdAt', 'DESC');
 
-    return qb.take(Math.min(query.limit ?? 100, 2000)).getMany();
+    return qb.take(query.limit ?? 100).getMany();
   }
 
-  getById(userId: string, id: string) {
-    return this.wordsRepository.findOneOrFail({
+  async getById(userId: string, id: string) {
+    const word = await this.wordsRepository.findOne({
       where: { id, userId },
       relations: ['category'],
     });
+    if (!word) {
+      throw new NotFoundException('Word not found');
+    }
+    return word;
   }
 
-  create(userId: string, dto: CreateVocabularyDto) {
+  private async assertCategoryOwned(userId: string, id: string) {
+    if (!(await this.categoriesRepository.existsBy({ id, userId }))) {
+      throw new BadRequestException('Unknown category');
+    }
+  }
+
+  async create(userId: string, dto: CreateVocabularyDto) {
+    await this.assertCategoryOwned(userId, dto.categoryId);
     const pinyinPlain = dto.pinyinPlain?.trim() || dto.pinyinTone?.trim() || '';
     const pinyinTone = dto.pinyinTone?.trim() || dto.pinyinPlain?.trim() || pinyinPlain;
     const now = new Date();
@@ -79,7 +90,11 @@ export class VocabularyService {
   }
 
   async update(userId: string, id: string, dto: UpdateVocabularyDto) {
-    const word = await this.wordsRepository.findOneByOrFail({ id, userId });
+    const word = await this.wordsRepository.findOneBy({ id, userId });
+    if (!word) {
+      throw new NotFoundException('Word not found');
+    }
+    await this.assertCategoryOwned(userId, dto.categoryId);
     const pinyinPlain = dto.pinyinPlain?.trim() || dto.pinyinTone?.trim() || word.pinyinPlain;
     const pinyinTone = dto.pinyinTone?.trim() || dto.pinyinPlain?.trim() || word.pinyinTone;
     Object.assign(word, {
@@ -107,31 +122,30 @@ export class VocabularyService {
       throw new BadRequestException('No entries for this HSK level');
     }
 
-    const categories = await this.categoriesRepository.find();
+    const categories = await this.categoriesRepository.findBy({ userId });
     const categoryByName = new Map(categories.map((c) => [c.name, c]));
     const fallbackCategory = categories[0];
     if (!fallbackCategory) {
-      throw new BadRequestException('No category available — please seed categories first');
+      throw new BadRequestException('Create a category first');
     }
 
     const existing = await this.wordsRepository.find({
       where: { userId },
-      select: ['simplified', 'pinyinPlain'],
+      select: ['id', 'simplified', 'pinyinTone', 'pinyinPlain', 'hskLevel'],
     });
-    const existingKeys = new Set(
-      existing.map((w) => `${w.simplified}|${w.pinyinPlain}`),
-    );
+    const existingByKey = new Map(existing.map((w) => [wordKey(w), w]));
 
     const now = new Date();
     const toInsert: VocabularyWord[] = [];
+    const misfiled: string[] = [];
     let skipped = 0;
     for (const entry of entries) {
-      const key = `${entry.simplified}|${entry.pinyinPlain}`;
-      if (existingKeys.has(key)) {
+      const owned = existingByKey.get(wordKey(entry));
+      if (owned) {
         skipped += 1;
+        if (owned.hskLevel !== entry.hskLevel) misfiled.push(owned.id);
         continue;
       }
-      existingKeys.add(key);
       const category = categoryByName.get(entry.theme) ?? fallbackCategory;
       toInsert.push(
         this.wordsRepository.create({
@@ -153,6 +167,11 @@ export class VocabularyService {
 
     if (toInsert.length > 0) {
       await this.wordsRepository.save(toInsert, { chunk: 100 });
+    }
+
+    // Words added while the lists were incomplete may carry another level.
+    if (misfiled.length > 0) {
+      await this.wordsRepository.update({ id: In(misfiled), userId }, { hskLevel });
     }
 
     return {

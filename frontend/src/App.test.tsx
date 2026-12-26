@@ -1,5 +1,6 @@
-import { fireEvent, screen } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import App from './App'
+import { updateSettings } from './store/settings'
 import { renderWithProviders } from './test/renderWithProviders'
 
 const responses: Record<string, unknown> = {
@@ -7,10 +8,9 @@ const responses: Record<string, unknown> = {
   '/categories': [{ id: 'c1', name: 'Personnes' }],
   '/vocabulary': [],
   '/review/session': [],
-  '/stats/public': { totalReviews: 0, totalUsers: 0, totalWords: 0 },
   '/stats/dashboard': {
-    totalWordsUnlocked: 0,
-    wordsDueToday: 0,
+    totalWordsUnlocked: 3,
+    wordsDueToday: 2,
     totalPoints: 0,
     currentStreak: 0,
     bestStreak: 0,
@@ -55,33 +55,87 @@ describe('App', () => {
   it('opens every page from the navigation, then logs out', async () => {
     localStorage.setItem('token', 't')
     renderWithProviders(<App />)
-    expect(await screen.findByText(/a@b.fr/)).toBeInTheDocument()
-    expect(screen.getByText(/Niveau 2 · 250 points/)).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: '2 cartes à réviser' })).toBeInTheDocument()
 
     for (const [link, heading] of [
-      ['Tableau de bord', 'Tableau de bord'],
       ['Réviser', 'Révision'],
       ['Dictionnaire', 'Dictionnaire'],
+      ['Nouveau mot', 'Nouveau mot'],
       ['Catégories', 'Catégories'],
       ['Statistiques', 'Statistiques'],
+      ['Paramètres', 'Paramètres'],
+      ['Compte', 'Compte'],
     ]) {
-      fireEvent.click(screen.getByRole('link', { name: link }))
-      expect(await screen.findByRole('heading', { level: 1, name: heading })).toBeInTheDocument()
+      fireEvent.click(screen.getAllByRole('link', { name: link })[0])
+      expect(await screen.findByRole('heading', { name: heading })).toBeInTheDocument()
       expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     }
+    expect(screen.getByText('Niveau 2')).toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Déconnexion' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Se déconnecter' }))
     expect(await screen.findByRole('heading', { name: 'Connexion' })).toBeInTheDocument()
     expect(localStorage.getItem('token')).toBeNull()
+  })
+
+  it('shows the first name and the level instead of the email', async () => {
+    localStorage.setItem('token', 't')
+    getMock.mockImplementation((url: string) =>
+      Promise.resolve({
+        data:
+          url === '/users/me'
+            ? { ...(responses[url] as object), firstName: 'Mei' }
+            : responses[url],
+      }),
+    )
+    renderWithProviders(<App />)
+    const link = screen.getByRole('link', { name: 'Compte' })
+    await waitFor(() => expect(link).toHaveTextContent('MMeiNiv. 2'))
+    expect(screen.queryByText('a@b.fr')).not.toBeInTheDocument()
+  })
+
+  it('changes the language and the theme, and remembers them', async () => {
+    localStorage.setItem('token', 't')
+    window.history.pushState({}, '', '/settings')
+    renderWithProviders(<App />)
+    fireEvent.click(await screen.findByLabelText('Sombre'))
+    expect(document.documentElement.dataset.theme).toBe('dark')
+    fireEvent.click(screen.getByLabelText('English'))
+    expect(await screen.findByRole('heading', { name: 'Settings' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Dictionary' })).toBeInTheDocument()
+    expect(document.documentElement.lang).toBe('en')
+    expect([localStorage.getItem('language'), localStorage.getItem('theme')]).toEqual([
+      'en',
+      'dark',
+    ])
+    act(() => updateSettings({ language: 'fr', theme: 'system' }))
+  })
+
+  it('guides a new user whose dictionary is empty', async () => {
+    localStorage.setItem('token', 't')
+    getMock.mockImplementation((url: string) =>
+      Promise.resolve({
+        data:
+          url === '/stats/dashboard'
+            ? { ...(responses[url] as object), totalWordsUnlocked: 0, wordsDueToday: 0 }
+            : responses[url],
+      }),
+    )
+    renderWithProviders(<App />)
+    expect(await screen.findByText('Ton dictionnaire est vide')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Ajouter mes premiers mots' })).toHaveAttribute(
+      'href',
+      '/words/new',
+    )
   })
 
   it('@nr never shows the previous user after logging out, and stops calling the API', async () => {
     localStorage.setItem('token', 't')
     renderWithProviders(<App />)
     await screen.findByText(/a@b.fr/)
+    fireEvent.click(screen.getByRole('link', { name: 'Compte' }))
     getMock.mockClear()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Déconnexion' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Se déconnecter' }))
     await screen.findByRole('heading', { name: 'Connexion' })
     expect(getMock).not.toHaveBeenCalledWith('/users/me')
 
@@ -91,7 +145,7 @@ describe('App', () => {
     fireEvent.change(screen.getByLabelText(/Email/), { target: { value: 'second@b.fr' } })
     fireEvent.change(screen.getByLabelText(/Mot de passe/), { target: { value: 'secret-2' } })
     fireEvent.click(screen.getByRole('button', { name: 'Se connecter' }))
-    await screen.findByRole('heading', { name: 'Accueil' })
+    await screen.findByRole('heading', { name: '2 cartes à réviser' })
     expect(screen.queryByText(/a@b.fr/)).not.toBeInTheDocument()
   })
 })

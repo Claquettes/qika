@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { DailyStat } from '../database/entities/daily-stat.entity';
@@ -59,10 +59,13 @@ export class ReviewService {
   }
 
   async submit(userId: string, dto: SubmitReviewDto) {
-    const word = await this.wordsRepository.findOneByOrFail({
+    const word = await this.wordsRepository.findOneBy({
       id: dto.wordId,
       userId,
     });
+    if (!word) {
+      throw new NotFoundException('Word not found');
+    }
 
     const now = new Date();
     const seen = word.timesSeen + 1;

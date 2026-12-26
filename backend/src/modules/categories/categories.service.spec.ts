@@ -13,6 +13,7 @@ describe('CategoriesService', () => {
 
   beforeEach(async () => {
     jest.resetAllMocks();
+    categoriesRepository.existsBy.mockResolvedValue(true);
     const moduleRef = await Test.createTestingModule({
       providers: [
         CategoriesService,
@@ -25,7 +26,7 @@ describe('CategoriesService', () => {
 
   it('creates category', async () => {
     categoriesRepository.save.mockResolvedValue({ id: 'c1', name: 'People' });
-    await expect(service.create({ name: 'People' })).resolves.toEqual({
+    await expect(service.create('u1', { name: 'People' })).resolves.toEqual({
       id: 'c1',
       name: 'People',
     });
@@ -33,6 +34,6 @@ describe('CategoriesService', () => {
 
   it('prevents deletion when words depend on it', async () => {
     wordsRepository.count.mockResolvedValue(1);
-    await expect(service.remove('c1')).rejects.toBeInstanceOf(BadRequestException);
+    await expect(service.remove('u1', 'c1')).rejects.toBeInstanceOf(BadRequestException);
   });
 });

@@ -17,6 +17,9 @@ export enum HskLevel {
   HSK1 = 1,
   HSK2 = 2,
   HSK3 = 3,
+  HSK4 = 4,
+  HSK5 = 5,
+  HSK6 = 6,
 }
 
 export enum PartOfSpeech {

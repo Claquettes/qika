@@ -2,6 +2,7 @@ export const createRepositoryMock = () => ({
   findOne: jest.fn(),
   findOneBy: jest.fn(),
   findOneByOrFail: jest.fn(),
+  existsBy: jest.fn(),
   findOneOrFail: jest.fn(),
   find: jest.fn(),
   count: jest.fn(),

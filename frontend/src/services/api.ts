@@ -1,9 +1,9 @@
 import axios from 'axios'
 
-const apiBaseUrl =
-  (globalThis as any)?.__TEST_API_URL__ ??
-  (globalThis as any)?.__APP_API_URL__ ??
-  'http://localhost:3000'
+// Replaced at build time, see vite.config.ts.
+declare const __API_URL__: string | undefined
+
+const apiBaseUrl = typeof __API_URL__ === 'undefined' ? 'http://localhost:3000' : __API_URL__
 
 export const api = axios.create({ baseURL: apiBaseUrl })
 

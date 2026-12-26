@@ -1,9 +1,10 @@
-import { ValidationPipe } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
+import { JwtService } from '@nestjs/jwt';
 import { hash } from 'bcryptjs';
 import request from 'supertest';
 import { DataSource } from 'typeorm';
 import { AppModule } from '../src/app.module';
+import { configureApp } from '../src/app.setup';
 import { User } from '../src/modules/database/entities/user.entity';
 
 describe('API integration (e2e)', () => {
@@ -13,9 +14,14 @@ describe('API integration (e2e)', () => {
   let wordId: string;
 
   beforeAll(async () => {
-    process.env.DATABASE_URL =
+    // The schema is dropped below: never point this at a database that holds real data.
+    const url =
       process.env.TEST_DATABASE_URL ??
-      'postgresql://postgres:postgres@localhost:5432/chinois';
+      'postgresql://postgres:postgres@localhost:5432/chinois_test';
+    if (!new URL(url).pathname.endsWith('_test')) {
+      throw new Error('The integration tests only run on a database whose name ends in _test');
+    }
+    process.env.DATABASE_URL = url;
     process.env.JWT_SECRET = 'test-secret';
 
     const moduleFixture: TestingModule = await Test.createTestingModule({
@@ -23,9 +29,7 @@ describe('API integration (e2e)', () => {
     }).compile();
 
     app = moduleFixture.createNestApplication();
-    app.useGlobalPipes(
-      new ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true }),
-    );
+    configureApp(app);
     await app.init();
     const dataSource = app.get(DataSource);
     await dataSource.synchronize(true);
@@ -59,6 +63,13 @@ describe('API integration (e2e)', () => {
       .post('/auth/login')
       .send({ email: 'user@example.com', password: 'wrongpass' })
       .expect(401);
+  });
+
+  it('@nr POST /auth/login ignores the case of the email', async () => {
+    await request(app.getHttpServer())
+      .post('/auth/login')
+      .send({ email: 'User@Example.com', password: 'password123' })
+      .expect(201);
   });
 
   it('protected routes fail without token', async () => {
@@ -157,5 +168,100 @@ describe('API integration (e2e)', () => {
       .delete(`/categories/${categoryId}`)
       .set('Authorization', `Bearer ${token}`)
       .expect(200);
+  });
+
+  describe('attacks', () => {
+    const email = 'second@example.com';
+    let other: string;
+    let otherCategoryId: string;
+    const as = (jwt: string, method: 'get' | 'post' | 'patch' | 'delete', path: string) =>
+      request(app.getHttpServer())[method](path).set('Authorization', `Bearer ${jwt}`);
+
+    it('registers with a first name and private categories, without the password hash', async () => {
+      const res = await request(app.getHttpServer())
+        .post('/auth/register')
+        .send({ email, password: 'a-long-password', firstName: '  Mei ' })
+        .expect(201);
+      other = res.body.accessToken;
+      expect(res.body.user.firstName).toBe('Mei');
+      const categories = await as(other, 'get', '/categories').expect(200);
+      expect(categories.body).toHaveLength(30);
+      otherCategoryId = categories.body[0].id;
+    });
+
+    it('@nr never returns the password hash', async () => {
+      const me = await as(other, 'patch', '/users/me').send({ firstName: 'Lin' }).expect(200);
+      expect(me.body.firstName).toBe('Lin');
+      const loaded = await app.get(DataSource).getRepository(User).findOneBy({ email });
+      expect(loaded.id).toBeDefined();
+      expect(JSON.stringify([me.body, loaded])).not.toMatch(/passwordHash|\$2[aby]\$/);
+    });
+
+    it('@nr refuses fields the client must not set', async () => {
+      await as(other, 'patch', '/users/me').send({ pointsTotal: 9999 }).expect(400);
+      await as(other, 'patch', '/users/me').send({ firstName: 'x'.repeat(41) }).expect(400);
+      await request(app.getHttpServer())
+        .post('/auth/register')
+        .send({ email: 'x@example.com', password: 'a-long-password', role: 'admin' })
+        .expect(400);
+    });
+
+    it('@nr keeps categories and words private to their account', async () => {
+      await as(token, 'patch', `/categories/${otherCategoryId}`).send({ name: 'Hacked' }).expect(404);
+      await as(token, 'delete', `/categories/${otherCategoryId}`).expect(404);
+      const word = { simplified: '书', pinyinTone: 'shū', meaning: 'livre' };
+      await as(token, 'post', '/vocabulary')
+        .send({ ...word, categoryId: otherCategoryId })
+        .expect(400);
+
+      const mine = await as(other, 'post', '/vocabulary')
+        .send({ ...word, categoryId: otherCategoryId })
+        .expect(201);
+      const path = `/vocabulary/${mine.body.id}`;
+      await as(token, 'get', path).expect(404);
+      await as(token, 'patch', path).send({ ...word, categoryId: otherCategoryId }).expect(404);
+      await as(token, 'delete', path);
+      await as(token, 'post', '/review/submit')
+        .send({ wordId: mine.body.id, mode: 'CHINESE_TO_FRENCH', rating: 'GOOD' })
+        .expect(404);
+      await as(other, 'get', path).expect(200);
+    });
+
+    it('imports a whole HSK level once', async () => {
+      const first = await as(other, 'post', '/vocabulary/import-hsk').send({ hskLevel: 6 }).expect(201);
+      expect(first.body.imported).toBe(first.body.total);
+      const again = await as(other, 'post', '/vocabulary/import-hsk').send({ hskLevel: 6 }).expect(201);
+      expect(again.body.imported).toBe(0);
+      await as(other, 'post', '/vocabulary/import-hsk').send({ hskLevel: 7 }).expect(400);
+    });
+
+    it('@nr removes everything with the account, and refuses its token afterwards', async () => {
+      await as(other, 'delete', '/users/me').expect(204);
+      await as(other, 'get', '/categories').expect(401);
+      const left = await app
+        .get(DataSource)
+        .query('SELECT count(*)::int AS n FROM categories WHERE id = $1', [otherCategoryId]);
+      expect(left[0].n).toBe(0);
+    });
+
+    it('@nr refuses unsigned tokens and tokens signed with the former public secret', async () => {
+      const [, payload] = token.split('.');
+      const none = Buffer.from('{"alg":"none","typ":"JWT"}').toString('base64url');
+      await as(`${none}.${payload}.`, 'get', '/users/me').expect(401);
+      const forged = new JwtService({ secret: 'dev-secret' }).sign({ sub: 'x', email });
+      await as(forged, 'get', '/users/me').expect(401);
+    });
+
+    it('@nr blocks password guessing on one account, but not on the others', async () => {
+      const guess = (target: string) =>
+        request(app.getHttpServer())
+          .post('/auth/login')
+          .send({ email: target, password: 'wrong-guess' });
+      const statuses: number[] = [];
+      for (let i = 0; i < 11; i += 1) statuses.push((await guess('victim@example.com')).status);
+      expect(statuses.slice(0, 10)).toEqual(Array(10).fill(401));
+      expect(statuses[10]).toBe(429);
+      expect((await guess('someone@example.com')).status).toBe(401);
+    });
   });
 });

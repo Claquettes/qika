@@ -1,167 +1,55 @@
-# Personal Chinese Revision App
+# Qika 七卡
 
-Personal full-stack Chinese revision and flashcard app inspired by Anki + Duolingo.
+Le chinois, une carte après l'autre : une appli pour apprendre et réviser du vocabulaire chinois.
 
-## Stack
+- Les listes HSK 1 à 6 (5 000 mots), à importer en un clic, et tes propres mots
+- Révision espacée dans cinq sens, au clavier ou au doigt
+- Prononciation, statistiques, points et série de jours
+- Interface en français ou en anglais, thème clair ou sombre, pensée pour le téléphone
 
-- Frontend: React + Vite + TypeScript + Tailwind
-- Backend: NestJS + TypeScript + TypeORM
-- Database: PostgreSQL
-- Auth: JWT (single personal user account)
-- Infra: Docker + Docker Compose
+## Démarrer
 
-## Why PostgreSQL
-
-PostgreSQL fits this project well because the data is relational and query-heavy:
-words belong to categories, reviews generate daily stats, and dashboard/sorting queries benefit from structured tables and indexes.
-
-## Features
-
-- Email/password login for one personal account
-- Chinese vocabulary CRUD (dictionary-like page)
-- Search by Chinese characters, pinyin with tones, pinyin without tones, and English meaning
-- Category CRUD with dependency checks
-- Add word suggestions from seeded beginner Chinese dictionary
-- Flashcard review modes:
-  - Chinese -> English
-  - English -> Chinese
-  - Audio -> Meaning
-  - Pinyin -> Chinese
-- Review ratings: Again, Hard, Good, Easy
-- Spaced-repetition style scheduling with difficulty-based intervals
-- Points and streak tracking
-- Dashboard + stats endpoints and pages
-- Chinese pronunciation button using Web Speech API (`zh-CN`)
-
-## Quick Start (Docker)
-
-1. Copy environment variables:
+Il faut Docker. À la racine, copie `.env.example` en `.env` et remplis ses trois variables :
+`JWT_SECRET`, `DEFAULT_USER_EMAIL` et `DEFAULT_USER_PASSWORD` (le compte créé en local). Puis :
 
 ```bash
-cp .env.example .env
+./start.sh
 ```
 
-2. Start everything:
+L'appli est sur http://localhost:5173 et la documentation de l'API sur http://localhost:3000/docs.
+`./stop.sh` arrête tout, sans toucher aux données.
+
+## Déployer
+
+Sur le serveur, dans un clone du dépôt :
 
 ```bash
-docker compose up --build
+./deploy.sh qika.mondomaine.fr
 ```
 
-3. Open:
-- Frontend: [http://localhost:5173](http://localhost:5173)
-- Backend API: [http://localhost:3000](http://localhost:3000)
-- Swagger docs: [http://localhost:3000/docs](http://localhost:3000/docs)
-- Adminer: [http://localhost:8080](http://localhost:8080)
+La page de présentation est servie sur `qika.mondomaine.fr` et l'appli sur `app.qika.mondomaine.fr`.
+Pour mettre à jour : `git pull`, puis `./deploy.sh`. Le script crée les secrets, sauvegarde la base,
+applique les migrations et configure nginx.
 
-Default seeded login credentials:
-- Email: `DEFAULT_USER_EMAIL` from `.env` (default: `user@example.com`)
-- Password: `DEFAULT_USER_PASSWORD` from `.env` (default: `password123`)
+Il faut Docker, nginx, les deux adresses pointées vers le serveur et un certificat d'origine Cloudflare
+qui les couvre. Le certificat gratuit de Cloudflare côté visiteur ne couvre qu'un niveau de sous-domaine :
+si `app.qika.mondomaine.fr` n'est pas pris en charge, donne une autre adresse à l'appli avec
+`./deploy.sh qika.mondomaine.fr qika-app.mondomaine.fr`.
 
-## Project Structure
+## Développer
 
-- `backend/` NestJS API
-- `backend/src/modules/database/entities/*` data model
-- `backend/src/scripts/seed.ts` default user/categories/starter vocabulary
-- `frontend/` React app with protected routes and pages
-- `docker-compose.yml` full local stack
-
-## API Overview
-
-- `POST /auth/login`
-- `GET /users/me`
-- `GET/POST/PATCH/DELETE /categories`
-- `GET/POST/PATCH/DELETE /vocabulary`
-- `GET /chinese-dictionary/suggest?query=...`
-- `GET /review/session?mode=CHINESE_TO_ENGLISH`
-- `POST /review/submit`
-- `GET /stats/dashboard`
-- `GET /stats/overview`
-
-## Env Vars
-
-Root `.env`:
-
-- `JWT_SECRET`
-- `DEFAULT_USER_EMAIL`
-- `DEFAULT_USER_PASSWORD`
-
-Backend runtime:
-- `DATABASE_URL` is set from compose to point at postgres container.
-
-## Testing
-
-### Test Stack
-
-- Backend: Jest + ts-jest + Supertest
-- Frontend: Jest + React Testing Library + user-event
-- Database integration tests: PostgreSQL test DB (running in Docker)
-
-### Run tests (root)
+| Dossier | Contenu |
+|---|---|
+| `backend/` | API NestJS, TypeORM, PostgreSQL |
+| `frontend/` | Appli React, Vite, React Query |
+| `frontend/promo/` | Page de présentation |
+| `docs/` | Maquettes et journal des changements |
 
 ```bash
-npm run test
+npm test                          # tests unitaires, serveur et interface
+npm run test:backend:integration  # tests de l'API, sur une base « chinois_test » à créer
 ```
 
-### Backend tests
-
-Run unit tests:
-
-```bash
-npm run test:backend:unit
-```
-
-Run integration/API tests:
-
-```bash
-npm run test:backend:integration
-```
-
-Integration tests require PostgreSQL available on:
-`postgresql://postgres:postgres@localhost:5432/chinois`
-
-If needed, start DB first:
-
-```bash
-docker compose up -d db
-```
-
-### Frontend tests
-
-```bash
-npm run test:frontend
-```
-
-### Coverage
-
-```bash
-npm run test:coverage
-```
-
-### Docker test commands
-
-```bash
-docker compose run --rm backend npm run test
-docker compose run --rm backend npm run test:integration
-docker compose run --rm frontend npm run test
-```
-
-### How test database works
-
-- Integration tests bootstrap the full Nest app.
-- They connect to PostgreSQL using `DATABASE_URL` (or `TEST_DATABASE_URL` if provided).
-- Tests call `dataSource.synchronize(true)` once at startup to reset schema.
-- Seed test user is inserted in test setup and each suite is deterministic.
-
-### Frontend API mocking
-
-- Frontend tests mock the shared `api` client (`src/services/api.ts`) with Jest.
-- Component/page tests control API responses in each test file via `mockResolvedValue` / `mockRejectedValue`.
-- This keeps tests deterministic and independent from real backend services.
-
-## Future Improvements
-
-- Add persistent dictionary table and dedicated module for external dictionary API integration
-- Better review queue balancing across modes
-- Rich charts and heatmap calendar for long-term progress
-- Add audio URL ingestion and caching alongside browser TTS fallback
-- Add frontend state/query library for caching and optimistic updates
+En local, la base suit les entités. En production, seules les migrations s'appliquent : après avoir modifié
+une entité, lance `npm --prefix backend run migration:generate -- src/modules/database/migrations/NomDuChangement`
+avec `DATABASE_URL` pointée sur une base à jour des migrations.

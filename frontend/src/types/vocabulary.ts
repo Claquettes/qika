@@ -1,4 +1,5 @@
-export type HskLevel = 1 | 2 | 3
+export const hskLevels = [1, 2, 3, 4, 5, 6] as const
+export type HskLevel = (typeof hskLevels)[number]
 
 export type Category = { id: string; name: string }
 

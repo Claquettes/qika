@@ -7,7 +7,7 @@ const normalizeText = (value: string) =>
     .normalize('NFD')
     .replace(/\p{Diacritic}/gu, '')
     .toLowerCase()
-    .replace(/\s+/g, '');
+    .replace(/[\s'’]+/g, '');
 
 export type SuggestionDto = {
   simplified: string;
@@ -35,6 +35,26 @@ const toDto = (entry: HskEntry): SuggestionDto => ({
   hskLevel: entry.hskLevel,
 });
 
+const NO_MATCH = 3;
+
+/** 0: exact match, 1: starts with the query, 2: contains it. */
+const rank = (entry: HskEntry, query: string) =>
+  Math.min(
+    ...[
+      entry.simplified,
+      entry.traditional ?? '',
+      entry.pinyinTone,
+      entry.pinyinPlain,
+      ...entry.meaningFr.split('/'),
+      ...entry.meaningEn.split(/[/;,]/),
+    ].map((text) => {
+      const at = normalizeText(text).indexOf(query);
+      if (at < 0) return NO_MATCH;
+      if (at > 0) return 2;
+      return normalizeText(text) === query ? 0 : 1;
+    }),
+  );
+
 @Injectable()
 export class ChineseDictionaryService {
   suggest(query: string, hskLevel?: HskLevel): SuggestionDto[] {
@@ -43,21 +63,11 @@ export class ChineseDictionaryService {
       return [];
     }
 
-    return HSK_CORPUS.filter((entry) => {
-      if (hskLevel && entry.hskLevel !== hskLevel) {
-        return false;
-      }
-      const meaningFr = entry.meaningFr.toLowerCase();
-      const meaningEn = entry.meaningEn.toLowerCase();
-      return (
-        normalizeText(entry.simplified).includes(q) ||
-        normalizeText(entry.pinyinTone).includes(q) ||
-        normalizeText(entry.pinyinPlain).includes(q) ||
-        normalizeText(meaningFr).includes(q) ||
-        normalizeText(meaningEn).includes(q)
-      );
-    })
+    return HSK_CORPUS.filter((entry) => !hskLevel || entry.hskLevel === hskLevel)
+      .map((entry) => ({ entry, rank: rank(entry, q) }))
+      .filter((match) => match.rank < NO_MATCH)
+      .sort((a, b) => a.rank - b.rank || a.entry.hskLevel - b.entry.hskLevel)
       .slice(0, 20)
-      .map(toDto);
+      .map((match) => toDto(match.entry));
   }
 }

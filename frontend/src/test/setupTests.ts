@@ -46,3 +46,15 @@ if (typeof window !== 'undefined' && typeof window.matchMedia !== 'function') {
     }),
   });
 }
+
+// jsdom implements neither modal dialogs nor scrolling.
+HTMLDialogElement.prototype.showModal = function () {
+  this.open = true
+}
+HTMLDialogElement.prototype.close = function () {
+  this.open = false
+}
+HTMLElement.prototype.showPopover = () => {}
+HTMLElement.prototype.hidePopover = () => {}
+// Like recent browsers, return a promise.
+window.scrollTo = (() => Promise.resolve()) as unknown as typeof window.scrollTo

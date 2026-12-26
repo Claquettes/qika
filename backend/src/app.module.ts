@@ -1,51 +1,31 @@
-import { Module } from '@nestjs/common';
+import { ExecutionContext, Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
+import { APP_GUARD } from '@nestjs/core';
+import { minutes, ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { HealthController } from './health.controller';
+import { AuthController } from './modules/auth/auth.controller';
 import { AuthModule } from './modules/auth/auth.module';
 import { CategoriesModule } from './modules/categories/categories.module';
 import { ChineseDictionaryModule } from './modules/chinese-dictionary/chinese-dictionary.module';
-import { Category } from './modules/database/entities/category.entity';
-import { DailyStat } from './modules/database/entities/daily-stat.entity';
-import { ReviewEvent } from './modules/database/entities/review-event.entity';
-import { User } from './modules/database/entities/user.entity';
-import { VocabularyWord } from './modules/database/entities/vocabulary-word.entity';
+import { getDataSourceOptions } from './modules/database/data-source';
 import { ReviewModule } from './modules/review/review.module';
 import { StatsModule } from './modules/stats/stats.module';
 import { UsersModule } from './modules/users/users.module';
 import { VocabularyModule } from './modules/vocabulary/vocabulary.module';
 
-const getTypeOrmConfig = () => {
-  const databaseUrl = process.env.DATABASE_URL;
-  if (databaseUrl) {
-    const parsed = new URL(databaseUrl);
-    return {
-      type: 'postgres' as const,
-      host: parsed.hostname,
-      port: Number(parsed.port || 5432),
-      username: decodeURIComponent(parsed.username),
-      password: decodeURIComponent(parsed.password || ''),
-      database: parsed.pathname.replace('/', ''),
-      entities: [User, Category, VocabularyWord, ReviewEvent, DailyStat],
-      synchronize: true,
-    };
-  }
-
-  return {
-    type: 'postgres' as const,
-    host: 'localhost',
-    port: 5432,
-    username: 'postgres',
-    password: 'postgres',
-    database: 'chinois',
-    entities: [User, Category, VocabularyWord, ReviewEvent, DailyStat],
-    synchronize: true,
-  };
-};
+const isNotSignIn = (context: ExecutionContext) =>
+  context.getClass() !== AuthController;
 
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
-    TypeOrmModule.forRoot(getTypeOrmConfig()),
+    TypeOrmModule.forRootAsync({ useFactory: getDataSourceOptions }),
+    // Two counters: per address, and per account on the sign-in routes (see AuthController).
+    ThrottlerModule.forRoot([
+      { name: 'ip', ttl: minutes(1), limit: 300 },
+      { name: 'account', ttl: minutes(15), limit: 10, skipIf: isNotSignIn },
+    ]),
     AuthModule,
     UsersModule,
     CategoriesModule,
@@ -54,5 +34,7 @@ const getTypeOrmConfig = () => {
     ReviewModule,
     StatsModule,
   ],
+  controllers: [HealthController],
+  providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
 })
 export class AppModule {}

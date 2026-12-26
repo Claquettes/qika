@@ -30,7 +30,7 @@ describe('ReviewService', () => {
   });
 
   it('updates stats after wrong', async () => {
-    wordsRepository.findOneByOrFail.mockResolvedValue({
+    wordsRepository.findOneBy.mockResolvedValue({
       id: 'w1',
       userId: 'u1',
       timesSeen: 1,
@@ -75,7 +75,7 @@ describe('ReviewService', () => {
     ['next day', daysAgo(1), 3, 4],
     ['after a gap', daysAgo(4), 3, 1],
   ])('computes the streak: %s', async (_case, lastReviewDate, before, after) => {
-    wordsRepository.findOneByOrFail.mockResolvedValue({ id: 'w1', difficultyScore: 1 });
+    wordsRepository.findOneBy.mockResolvedValue({ id: 'w1', difficultyScore: 1 });
     usersRepository.findOneByOrFail.mockResolvedValue({
       pointsTotal: 0,
       streakCurrent: before,

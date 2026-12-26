@@ -33,6 +33,7 @@ describe('UsersService', () => {
     expect(user).toEqual({
       id: 'u1',
       email: 'user@example.com',
+      firstName: null,
       pointsTotal: 10,
       streakCurrent: 2,
       streakBest: 3,

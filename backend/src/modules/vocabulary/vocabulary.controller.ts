@@ -4,6 +4,7 @@ import {
   Delete,
   Get,
   Param,
+  ParseUUIDPipe,
   Patch,
   Post,
   Query,
@@ -36,7 +37,7 @@ export class VocabularyController {
   }
 
   @Get(':id')
-  getById(@CurrentUser() user: { sub: string }, @Param('id') id: string) {
+  getById(@CurrentUser() user: { sub: string }, @Param('id', ParseUUIDPipe) id: string) {
     return this.vocabularyService.getById(user.sub, id);
   }
 
@@ -53,14 +54,14 @@ export class VocabularyController {
   @Patch(':id')
   update(
     @CurrentUser() user: { sub: string },
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateVocabularyDto,
   ) {
     return this.vocabularyService.update(user.sub, id, dto);
   }
 
   @Delete(':id')
-  remove(@CurrentUser() user: { sub: string }, @Param('id') id: string) {
+  remove(@CurrentUser() user: { sub: string }, @Param('id', ParseUUIDPipe) id: string) {
     return this.vocabularyService.remove(user.sub, id);
   }
 }

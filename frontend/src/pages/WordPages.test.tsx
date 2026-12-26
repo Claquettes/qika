@@ -40,9 +40,11 @@ const open = (path: string) =>
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <MemoryRouter initialEntries={[path]}>
         <Routes>
-          <Route path="/dictionary" element={<DictionaryPage />} />
-          <Route path="/words/new" element={<AddWordPage />} />
-          <Route path="/words/:id/edit" element={<EditWordPage />} />
+          <Route element={<DictionaryPage />}>
+            <Route path="/dictionary" element={null} />
+            <Route path="/words/new" element={<AddWordPage />} />
+            <Route path="/words/:id/edit" element={<EditWordPage />} />
+          </Route>
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -67,26 +69,38 @@ describe('word pages', () => {
     expect(await screen.findByRole('link', { name: '老师' })).toBeInTheDocument()
 
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: ' laoshi ' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Chercher' }))
     await waitFor(() =>
       expect(apiMock.get).toHaveBeenCalledWith('/vocabulary', {
         params: expect.objectContaining({ search: 'laoshi' }),
       }),
     )
 
+    fireEvent.click(screen.getByRole('button', { name: 'Filtrer' }))
     fireEvent.click(screen.getByLabelText('À réviser seulement'))
-    expect(await screen.findByText('0 mot(s)')).toBeInTheDocument()
+    expect(await screen.findByText('Aucun mot trouvé')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Tout afficher' }))
+    expect(await screen.findByRole('link', { name: '老师' })).toBeInTheDocument()
+  })
+
+  it('filters on the category given in the address', async () => {
+    open('/dictionary?category=c1')
+    await waitFor(() =>
+      expect(apiMock.get).toHaveBeenCalledWith('/vocabulary', {
+        params: expect.objectContaining({ categoryId: 'c1' }),
+      }),
+    )
   })
 
   it('adds a word from a suggestion', async () => {
     open('/words/new')
-    await screen.findByRole('option', { name: 'Personnes' })
+    await waitFor(() => expect(apiMock.get).toHaveBeenCalledWith('/categories'))
     fireEvent.change(screen.getByLabelText('Mot à chercher'), { target: { value: 'prof' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Suggestions' }))
-    fireEvent.click(await screen.findByRole('button', { name: /老师/ }))
+    fireEvent.click(await screen.findByRole('button', { name: /professeur.*HSK 1/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
 
-    expect(await screen.findByRole('heading', { name: 'Dictionnaire' })).toBeInTheDocument()
+    await waitFor(() =>
+      expect(screen.queryByRole('complementary', { name: 'Détail' })).not.toBeInTheDocument(),
+    )
     expect(apiMock.post).toHaveBeenCalledWith('/vocabulary', {
       simplified: '老师',
       traditional: '老師',
@@ -103,7 +117,9 @@ describe('word pages', () => {
   it('sends only the fields accepted by the API when editing', async () => {
     open('/words/w1/edit')
     fireEvent.change(await screen.findByLabelText('Pinyin'), { target: { value: 'xuéshēng' } })
-    await screen.findByRole('option', { name: 'Personnes' })
+    await waitFor(() =>
+      expect(screen.getByRole('combobox', { name: 'Catégorie' })).toHaveTextContent('Personnes'),
+    )
     fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
 
     await waitFor(() => expect(apiMock.patch).toHaveBeenCalled())
@@ -118,14 +134,36 @@ describe('word pages', () => {
     })
   })
 
-  it('deletes a word only after confirmation', async () => {
-    const confirm = jest.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValue(true)
+  it('@nr shows the saved version when the word is reopened right away', async () => {
+    apiMock.patch.mockResolvedValue({ data: { ...word, notes: 'à revoir' } })
     open('/words/w1/edit')
-    const button = await screen.findByRole('button', { name: 'Supprimer ce mot' })
-    fireEvent.click(button)
+    fireEvent.change(await screen.findByLabelText('Notes'), { target: { value: 'à revoir' } })
+    await waitFor(() =>
+      expect(screen.getByRole('combobox', { name: 'Catégorie' })).toHaveTextContent('Personnes'),
+    )
+    // The refetch triggered by reopening never answers: only the cached copy is available.
+    apiMock.get.mockImplementation((url: string) =>
+      url === '/vocabulary/w1' ? new Promise(() => {}) : Promise.resolve({ data: [word] }),
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
+    await waitFor(() =>
+      expect(screen.queryByRole('complementary', { name: 'Détail' })).not.toBeInTheDocument(),
+    )
+    fireEvent.click(screen.getByRole('link', { name: '老师' }))
+    expect(await screen.findByLabelText('Notes')).toHaveValue('à revoir')
+  })
+
+  it('deletes a word only after confirmation, then closes the panel', async () => {
+    open('/words/w1/edit')
+    fireEvent.click(await screen.findByRole('button', { name: 'Supprimer ce mot' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Annuler' }))
     expect(apiMock.delete).not.toHaveBeenCalled()
-    fireEvent.click(button)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Supprimer ce mot' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Supprimer' }))
     await waitFor(() => expect(apiMock.delete).toHaveBeenCalledWith('/vocabulary/w1'))
-    confirm.mockRestore()
+    await waitFor(() =>
+      expect(screen.queryByRole('complementary', { name: 'Détail' })).not.toBeInTheDocument(),
+    )
   })
 })

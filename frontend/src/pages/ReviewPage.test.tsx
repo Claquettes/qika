@@ -41,7 +41,7 @@ describe('ReviewPage', () => {
     expect(await screen.findByRole('heading', { name: 'élève' })).toBeInTheDocument()
     answer('Encore')
 
-    expect(await screen.findByText('1 bonne(s) réponse(s) sur 2')).toBeInTheDocument()
+    expect(await screen.findByLabelText('1 sur 2')).toBeInTheDocument()
     expect(postMock.mock.calls).toEqual([
       ['/review/submit', { wordId: 'w1', mode: 'FRENCH_TO_CHINESE', rating: 'GOOD' }],
       ['/review/submit', { wordId: 'w2', mode: 'FRENCH_TO_CHINESE', rating: 'AGAIN' }],
@@ -65,7 +65,8 @@ describe('ReviewPage', () => {
     mockSession([teacher])
     renderWithProviders(<ReviewPage />)
     await screen.findByRole('heading', { name: 'professeur' })
-    fireEvent.change(screen.getByLabelText('Mode'), { target: { value: 'PINYIN_TO_CHINESE' } })
+    fireEvent.click(screen.getByRole('combobox', { name: 'Sens de révision' }))
+    fireEvent.click(screen.getByRole('option', { name: 'Pinyin → chinois' }))
     expect(await screen.findByRole('heading', { name: 'lǎoshī' })).toBeInTheDocument()
   })
 
@@ -73,10 +74,35 @@ describe('ReviewPage', () => {
     mockSession([])
     renderWithProviders(<ReviewPage />)
     expect(await screen.findByText(/Aucune carte à réviser/)).toBeInTheDocument()
-    fireEvent.click(screen.getByLabelText(/Entraînement libre/))
+    fireEvent.click(screen.getByRole('button', { name: 'Entraînement libre' }))
     await waitFor(() =>
       expect(getMock).toHaveBeenLastCalledWith('/review/session', {
         params: expect.objectContaining({ training: true }),
+      }),
+    )
+  })
+
+  it('can be driven from the keyboard, except while typing or in a dialog', async () => {
+    mockSession([teacher])
+    renderWithProviders(<ReviewPage />)
+    await screen.findByRole('heading', { name: 'professeur' })
+
+    fireEvent.keyDown(document.body, { key: '3' })
+    expect(postMock).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Filtres' }))
+    fireEvent.keyDown(document.body, { key: ' ' })
+    expect(screen.queryByText('老师')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Terminé' }))
+
+    fireEvent.keyDown(document.body, { key: ' ' })
+    expect(screen.getByText('老师')).toBeInTheDocument()
+    fireEvent.keyDown(document.body, { key: '3' })
+    await waitFor(() =>
+      expect(postMock).toHaveBeenCalledWith('/review/submit', {
+        wordId: 'w1',
+        mode: 'FRENCH_TO_CHINESE',
+        rating: 'GOOD',
       }),
     )
   })

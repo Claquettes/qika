@@ -1,0 +1,65 @@
+# Production, started by deploy.sh. TLS belongs to the nginx of the host:
+# only `web` is published, on 127.0.0.1, and the database is on a network of its own.
+name: qika-prod
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: qika
+      POSTGRES_DB: qika
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?required}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks: [data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U qika -d qika"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  api:
+    build:
+      context: ./backend
+      target: prod
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://qika:${POSTGRES_PASSWORD:?required}@db:5432/qika
+      JWT_SECRET: ${JWT_SECRET:?required}
+      # Cloudflare, the nginx of the host, then `web`. Without Cloudflare: 2.
+      TRUST_PROXY_HOPS: ${TRUST_PROXY_HOPS:-3}
+    networks: [data, web]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  web:
+    build:
+      context: ./frontend
+      target: prod
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      SITE_HOST: ${SITE_HOST:?required}
+      APP_HOST: ${APP_HOST:?required}
+    ports:
+      - "127.0.0.1:${WEB_PORT:-3030}:8080"
+    networks: [web]
+    security_opt: ["no-new-privileges:true"]
+
+networks:
+  data:
+    internal: true
+  web:
+
+volumes:
+  pgdata:

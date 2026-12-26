@@ -4,11 +4,9 @@ import type { AxiosResponse } from 'axios'
 import { LoginPage } from './LoginPage'
 import { renderWithProviders } from '../test/renderWithProviders'
 
-const getMock = jest.fn()
 const postMock = jest.fn()
 jest.mock('../services/api', () => ({
   api: {
-    get: (...args: unknown[]) => getMock(...args),
     post: (...args: unknown[]) => postMock(...args),
   },
   setAuthToken: jest.fn(),
@@ -31,7 +29,6 @@ const fill = (email: string) => {
 describe('LoginPage', () => {
   beforeEach(() => {
     jest.resetAllMocks()
-    getMock.mockResolvedValue({ data: { totalReviews: 1, totalUsers: 2, totalWords: 3 } })
     postMock.mockResolvedValue({ data: { accessToken: 't', user: { id: 'u1', email: 'a@b.fr' } } })
   })
 

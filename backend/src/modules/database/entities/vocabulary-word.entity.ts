@@ -82,7 +82,8 @@ export class VocabularyWord {
   @JoinColumn({ name: 'userId' })
   user!: User;
 
-  @ManyToOne(() => Category, (category) => category.words, { onDelete: 'RESTRICT' })
+  // Not RESTRICT: deleting an account removes its categories and its words in one statement.
+  @ManyToOne(() => Category, (category) => category.words, { onDelete: 'NO ACTION' })
   @JoinColumn({ name: 'categoryId' })
   category!: Category;
 

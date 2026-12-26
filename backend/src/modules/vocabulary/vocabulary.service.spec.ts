@@ -12,6 +12,7 @@ describe('VocabularyService', () => {
 
   beforeEach(async () => {
     jest.resetAllMocks();
+    categoriesRepository.existsBy.mockResolvedValue(true);
     const moduleRef = await Test.createTestingModule({
       providers: [
         VocabularyService,
@@ -25,8 +26,7 @@ describe('VocabularyService', () => {
   it.each([
     [undefined, 100],
     [600, 600],
-    [5000, 2000],
-  ])('caps the list size (limit %s -> %s)', async (limit, expected) => {
+  ])('limits the list size (limit %s -> %s)', async (limit, expected) => {
     const qb = {
       leftJoinAndSelect: jest.fn().mockReturnThis(),
       where: jest.fn().mockReturnThis(),
@@ -53,7 +53,7 @@ describe('VocabularyService', () => {
   });
 
   it('updates and deletes word', async () => {
-    wordsRepository.findOneByOrFail.mockResolvedValue({ id: 'w1', userId: 'u1' });
+    wordsRepository.findOneBy.mockResolvedValue({ id: 'w1', userId: 'u1' });
     wordsRepository.save.mockResolvedValue({ id: 'w1', simplified: '学生' });
     await service.update('u1', 'w1', {
       simplified: '学生',

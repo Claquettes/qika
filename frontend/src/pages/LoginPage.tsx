@@ -1,38 +1,38 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQueryClient } from '@tanstack/react-query'
 import axios from 'axios'
 import { useState } from 'react'
 import type { FormEvent } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import { Logo } from '../components/Logo'
+import { t } from '../i18n'
 import { api } from '../services/api'
 import { useAuth } from '../store/auth'
 
-type PublicStats = { totalReviews: number; totalUsers: number; totalWords: number }
-
 function errorMessage(err: unknown, mode: 'login' | 'register') {
   const status = axios.isAxiosError(err) ? err.response?.status : undefined
-  if (status === undefined) return 'Serveur injoignable. Réessaie plus tard.'
+  if (status === undefined) return t('Serveur injoignable. Réessaie plus tard.')
+  if (status === 429) return t('Trop de tentatives. Réessaie dans quelques minutes.')
   if (mode === 'register') {
-    return status === 409 ? 'Cet email est déjà utilisé' : 'Échec de la création du compte'
+    return status === 409 ? t('Cet email est déjà utilisé') : t('Échec de la création du compte')
   }
   return status === 401 || status === 400
-    ? 'Identifiants invalides'
-    : 'Échec de la connexion. Réessaie plus tard.'
+    ? t('Identifiants invalides')
+    : t('Échec de la connexion. Réessaie plus tard.')
 }
 
 export function LoginPage() {
   const { login } = useAuth()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
-  const [mode, setMode] = useState<'login' | 'register'>('login')
+  const [params] = useSearchParams()
+  const [mode, setMode] = useState<'login' | 'register'>(
+    params.has('register') ? 'register' : 'login',
+  )
+  const [firstName, setFirstName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [pending, setPending] = useState(false)
-
-  const statsQ = useQuery({
-    queryKey: ['public-stats'],
-    queryFn: async () => (await api.get<PublicStats>('/stats/public')).data,
-  })
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
@@ -41,7 +41,11 @@ export function LoginPage() {
     try {
       if (mode === 'register') {
         const normalizedEmail = email.trim().toLowerCase()
-        await api.post('/auth/register', { email: normalizedEmail, password })
+        await api.post('/auth/register', {
+          email: normalizedEmail,
+          password,
+          firstName: firstName.trim() || undefined,
+        })
         await login(normalizedEmail, password)
       } else {
         await login(email.trim(), password)
@@ -56,53 +60,69 @@ export function LoginPage() {
     }
   }
 
+  const isLogin = mode === 'login'
+
   return (
-    <main className="app-shell">
-      <h1>{mode === 'login' ? 'Connexion' : 'Créer un compte'}</h1>
+    <main className="login">
+      <h1 className="sr-only">{isLogin ? t('Connexion') : t('Créer un compte')}</h1>
+      <Logo height={56} />
+      <p className="login-lead">{t('Le chinois, une carte après l’autre.')}</p>
       <form onSubmit={submit}>
-        <label>
-          Email
+        {isLogin ? null : (
+          <label className="field">
+            <span>{t('Prénom')}</span>
+            <input
+              autoComplete="given-name"
+              placeholder={t('Facultatif')}
+              maxLength={40}
+              value={firstName}
+              onChange={(e) => setFirstName(e.target.value)}
+            />
+          </label>
+        )}
+        <label className="field">
+          <span>{t('Email')}</span>
           <input
             type="email"
             autoComplete="email"
+            placeholder={t('nom@exemple.fr')}
             required
             value={email}
             onChange={(e) => setEmail(e.target.value)}
           />
         </label>
-        <label>
-          Mot de passe (6 caractères minimum)
+        <label className="field">
+          <span>{t('Mot de passe')}</span>
           <input
             type="password"
-            autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+            autoComplete={isLogin ? 'current-password' : 'new-password'}
+            placeholder={isLogin ? t('Ton mot de passe') : t('8 caractères minimum')}
             required
-            minLength={6}
+            minLength={isLogin ? undefined : 8}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
           />
         </label>
-        {error ? <p role="alert">{error}</p> : null}
-        <button type="submit" disabled={pending}>
-          {pending ? 'Patiente…' : mode === 'login' ? 'Se connecter' : 'Créer mon compte'}
+        {error ? (
+          <p role="alert" className="error">
+            {error}
+          </p>
+        ) : null}
+        <button type="submit" className="button primary" disabled={pending}>
+          {pending ? t('Un instant…') : isLogin ? t('Se connecter') : t('Créer mon compte')}
         </button>
       </form>
-      <p>
-        <button
-          type="button"
-          onClick={() => {
-            setError('')
-            setMode(mode === 'login' ? 'register' : 'login')
-          }}
-        >
-          {mode === 'login' ? 'Pas encore de compte ?' : 'Déjà un compte ?'}
-        </button>
-      </p>
-      {statsQ.data ? (
-        <p>
-          {statsQ.data.totalReviews} révisions, {statsQ.data.totalWords} mots,{' '}
-          {statsQ.data.totalUsers} apprenants
-        </p>
-      ) : null}
+      <button
+        type="button"
+        className="login-switch"
+        onClick={() => {
+          setError('')
+          setMode(isLogin ? 'register' : 'login')
+        }}
+      >
+        {isLogin ? t('Pas encore de compte ?') : t('Déjà un compte ?')}{' '}
+        <u>{isLogin ? t('Créer un compte') : t('Se connecter')}</u>
+      </button>
     </main>
   )
 }

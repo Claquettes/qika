@@ -3,6 +3,7 @@ import { JwtService } from '@nestjs/jwt';
 import { Test } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { hash } from 'bcryptjs';
+import { Category } from '../database/entities/category.entity';
 import { User } from '../database/entities/user.entity';
 import { createRepositoryMock } from '../../test-utils/repository.mock';
 import { AuthService } from './auth.service';
@@ -18,6 +19,7 @@ describe('AuthService', () => {
       providers: [
         AuthService,
         { provide: getRepositoryToken(User), useValue: usersRepository },
+        { provide: getRepositoryToken(Category), useValue: createRepositoryMock() },
         { provide: JwtService, useValue: jwtService },
       ],
     }).compile();

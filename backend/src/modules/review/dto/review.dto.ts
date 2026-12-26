@@ -4,7 +4,7 @@ import {
   IsEnum,
   IsInt,
   IsOptional,
-  IsString,
+  IsUUID,
   Max,
   Min,
 } from 'class-validator';
@@ -15,13 +15,13 @@ export class ReviewSessionQueryDto {
   mode!: ReviewMode;
 
   @IsOptional()
-  @IsString()
+  @IsUUID()
   categoryId?: string;
 
   @IsOptional()
   @IsInt()
   @Min(1)
-  @Max(3)
+  @Max(6)
   @Type(() => Number)
   hskLevel?: HskLevel;
 
@@ -32,7 +32,7 @@ export class ReviewSessionQueryDto {
 }
 
 export class SubmitReviewDto {
-  @IsString()
+  @IsUUID()
   wordId!: string;
 
   @IsEnum(ReviewMode)

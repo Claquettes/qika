@@ -6,6 +6,7 @@ import {
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
+import { Category } from './category.entity';
 import { DailyStat } from './daily-stat.entity';
 import { ReviewEvent } from './review-event.entity';
 import { VocabularyWord } from './vocabulary-word.entity';
@@ -18,8 +19,12 @@ export class User {
   @Column({ unique: true })
   email!: string;
 
-  @Column()
+  /** Only loaded when a query asks for it, so that it never reaches a response. */
+  @Column({ select: false })
   passwordHash!: string;
+
+  @Column({ type: 'varchar', length: 40, nullable: true })
+  firstName!: string | null;
 
   @Column({ default: 0 })
   pointsTotal!: number;
@@ -38,6 +43,9 @@ export class User {
 
   @UpdateDateColumn()
   updatedAt!: Date;
+
+  @OneToMany(() => Category, (category) => category.user)
+  categories!: Category[];
 
   @OneToMany(() => VocabularyWord, (word) => word.user)
   words!: VocabularyWord[];
