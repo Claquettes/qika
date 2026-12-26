@@ -1,7 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { CasinoTransaction } from '../database/entities/casino-transaction.entity';
 import { DailyStat } from '../database/entities/daily-stat.entity';
 import { ReviewEvent } from '../database/entities/review-event.entity';
 import { User } from '../database/entities/user.entity';
@@ -33,8 +32,6 @@ export class StatsService {
     private readonly reviewEventsRepository: Repository<ReviewEvent>,
     @InjectRepository(DailyStat)
     private readonly dailyStatsRepository: Repository<DailyStat>,
-    @InjectRepository(CasinoTransaction)
-    private readonly casinoTransactionsRepository: Repository<CasinoTransaction>,
   ) {}
 
   async publicStats() {
@@ -81,8 +78,6 @@ export class StatsService {
       totalWordsUnlocked: totalWords,
       wordsDueToday,
       totalPoints: user.pointsTotal,
-      chipsBalance: user.chipsBalance,
-      dollarsBalance: user.dollarsBalance,
       currentStreak: user.streakCurrent,
       bestStreak: user.streakBest,
       hardestWords,
@@ -110,17 +105,10 @@ export class StatsService {
       .createQueryBuilder('event')
       .where('event.userId = :userId', { userId })
       .andWhere('event."isCorrect" = true');
-    const casinoQb = this.casinoTransactionsRepository
-      .createQueryBuilder('tx')
-      .select('COALESCE(SUM(tx."chipsAmount"), 0)', 'chipsNet')
-      .addSelect('COALESCE(SUM(tx."dollarsAmount"), 0)', 'dollarsNet')
-      .where('tx.userId = :userId', { userId });
-
     if (rangeDays !== null) {
       const interval = `${rangeDays} days`;
       reviewQb.andWhere(`event."reviewedAt" >= NOW() - INTERVAL '${interval}'`);
       correctQb.andWhere(`event."reviewedAt" >= NOW() - INTERVAL '${interval}'`);
-      casinoQb.andWhere(`tx."createdAt" >= NOW() - INTERVAL '${interval}'`);
     }
 
     // Today's totals: read directly from events using server's CURRENT_DATE
@@ -152,11 +140,10 @@ export class StatsService {
       .groupBy(`event."reviewedAt"::date`)
       .orderBy(`event."reviewedAt"::date`, 'ASC');
 
-    const [reviewCount, correctCount, casinoSummary, today, timelineRows] =
+    const [reviewCount, correctCount, today, timelineRows] =
       await Promise.all([
         reviewQb.getCount(),
         correctQb.getCount(),
-        casinoQb.getRawOne<{ chipsNet: string; dollarsNet: string }>(),
         todayQb.getRawOne<{
           reviewedToday: string;
           correctToday: string;
@@ -218,8 +205,6 @@ export class StatsService {
       weeklyCorrectCount: correctCount,
       weeklyAccuracy:
         reviewCount > 0 ? Math.round((correctCount / reviewCount) * 100) : 0,
-      chipsNet: Number(casinoSummary?.chipsNet ?? 0),
-      dollarsNet: Number(casinoSummary?.dollarsNet ?? 0),
       dailyTimeline,
     };
   }

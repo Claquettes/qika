@@ -1,11 +1,13 @@
 import { Test } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { createRepositoryMock } from '../../test-utils/repository.mock';
+import { Category } from '../database/entities/category.entity';
 import { VocabularyWord } from '../database/entities/vocabulary-word.entity';
 import { VocabularyService } from './vocabulary.service';
 
 describe('VocabularyService', () => {
   const wordsRepository = createRepositoryMock();
+  const categoriesRepository = createRepositoryMock();
   let service: VocabularyService;
 
   beforeEach(async () => {
@@ -14,9 +16,27 @@ describe('VocabularyService', () => {
       providers: [
         VocabularyService,
         { provide: getRepositoryToken(VocabularyWord), useValue: wordsRepository },
+        { provide: getRepositoryToken(Category), useValue: categoriesRepository },
       ],
     }).compile();
     service = moduleRef.get(VocabularyService);
+  });
+
+  it.each([
+    [undefined, 100],
+    [600, 600],
+    [5000, 2000],
+  ])('caps the list size (limit %s -> %s)', async (limit, expected) => {
+    const qb = {
+      leftJoinAndSelect: jest.fn().mockReturnThis(),
+      where: jest.fn().mockReturnThis(),
+      orderBy: jest.fn().mockReturnThis(),
+      take: jest.fn().mockReturnThis(),
+      getMany: jest.fn().mockResolvedValue([]),
+    };
+    wordsRepository.createQueryBuilder.mockReturnValue(qb);
+    await service.list('u1', { limit });
+    expect(qb.take).toHaveBeenCalledWith(expected);
   });
 
   it('creates manual vocabulary word', async () => {

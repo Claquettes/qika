@@ -46,7 +46,7 @@ export class VocabularyService {
     else if (query.sort === 'mostReviewed') qb.orderBy('word.timesSeen', 'DESC');
     else qb.orderBy('word.createdAt', 'DESC');
 
-    return qb.take(Math.min(query.limit ?? 100, 200)).getMany();
+    return qb.take(Math.min(query.limit ?? 100, 2000)).getMany();
   }
 
   getById(userId: string, id: string) {

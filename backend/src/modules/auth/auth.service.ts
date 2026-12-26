@@ -28,8 +28,6 @@ export class AuthService {
         id: user.id,
         email: user.email,
         pointsTotal: user.pointsTotal,
-        chipsBalance: user.chipsBalance,
-        dollarsBalance: user.dollarsBalance,
         streakCurrent: user.streakCurrent,
         streakBest: user.streakBest,
       },
@@ -64,7 +62,6 @@ export class AuthService {
       this.usersRepository.create({
         email: normalizedEmail,
         passwordHash,
-        chipsBalance: 100,
       }),
     );
 

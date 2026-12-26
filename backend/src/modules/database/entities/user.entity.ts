@@ -25,12 +25,6 @@ export class User {
   pointsTotal!: number;
 
   @Column({ default: 0 })
-  chipsBalance!: number;
-
-  @Column({ type: 'float', default: 0 })
-  dollarsBalance!: number;
-
-  @Column({ default: 0 })
   streakCurrent!: number;
 
   @Column({ default: 0 })

@@ -20,8 +20,6 @@ export class UsersService {
       id: user.id,
       email: user.email,
       pointsTotal: user.pointsTotal,
-      chipsBalance: user.chipsBalance,
-      dollarsBalance: user.dollarsBalance,
       streakCurrent: user.streakCurrent,
       streakBest: user.streakBest,
     };

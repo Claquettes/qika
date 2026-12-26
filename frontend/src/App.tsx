@@ -2,8 +2,6 @@ import { Navigate, Route, Routes } from 'react-router-dom'
 import { AppLayout } from './components/AppLayout'
 import { ProtectedRoute } from './components/ProtectedRoute'
 import { AddWordPage } from './pages/AddWordPage'
-import { CasinoGamePage } from './pages/CasinoGamePage'
-import { CasinoHubPage } from './pages/CasinoHubPage'
 import { CategoriesPage } from './pages/CategoriesPage'
 import { DashboardPage } from './pages/DashboardPage'
 import { DictionaryPage } from './pages/DictionaryPage'
@@ -28,18 +26,14 @@ export default function App() {
         <Route index element={<Navigate to="/welcome" replace />} />
         <Route path="welcome" element={<WelcomePage />} />
         <Route path="dashboard" element={<DashboardPage />} />
+        <Route path="review" element={<ReviewPage />} />
         <Route path="dictionary" element={<DictionaryPage />} />
         <Route path="words/new" element={<AddWordPage />} />
         <Route path="words/:id/edit" element={<EditWordPage />} />
         <Route path="categories" element={<CategoriesPage />} />
-        <Route path="review" element={<ReviewPage />} />
-        <Route path="casino" element={<CasinoHubPage />} />
-        <Route path="casino/roulette" element={<CasinoGamePage game="ROULETTE" />} />
-        <Route path="casino/blackjack" element={<CasinoGamePage game="BLACKJACK" />} />
-        <Route path="casino/plinko" element={<CasinoGamePage game="PLINKO" />} />
-        <Route path="casino/slots" element={<CasinoGamePage game="SLOTS" />} />
         <Route path="stats" element={<StatsPage />} />
       </Route>
+      <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   )
 }

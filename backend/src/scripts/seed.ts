@@ -2,7 +2,6 @@ import 'reflect-metadata';
 import { hash } from 'bcryptjs';
 import { DataSource } from 'typeorm';
 import { HSK_THEMES } from '../modules/chinese-dictionary/hsk/types';
-import { CasinoTransaction } from '../modules/database/entities/casino-transaction.entity';
 import { Category } from '../modules/database/entities/category.entity';
 import { DailyStat } from '../modules/database/entities/daily-stat.entity';
 import { ReviewEvent } from '../modules/database/entities/review-event.entity';
@@ -12,14 +11,7 @@ import { VocabularyWord } from '../modules/database/entities/vocabulary-word.ent
 const datasource = new DataSource({
   type: 'postgres',
   url: process.env.DATABASE_URL,
-  entities: [
-    User,
-    Category,
-    VocabularyWord,
-    ReviewEvent,
-    DailyStat,
-    CasinoTransaction,
-  ],
+  entities: [User, Category, VocabularyWord, ReviewEvent, DailyStat],
   synchronize: true,
 });
 
@@ -53,10 +45,9 @@ async function main() {
 
   let user = await usersRepository.findOne({ where: { email } });
   if (!user) {
-    user = usersRepository.create({ email, passwordHash, chipsBalance: 1000 });
+    user = usersRepository.create({ email, passwordHash });
   } else {
     user.passwordHash = passwordHash;
-    if (user.chipsBalance < 1000) user.chipsBalance = 1000;
   }
   user = await usersRepository.save(user);
 

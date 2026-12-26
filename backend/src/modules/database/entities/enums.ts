@@ -13,19 +13,6 @@ export enum ReviewRating {
   EASY = 'EASY',
 }
 
-export enum CasinoGame {
-  ROULETTE = 'ROULETTE',
-  BLACKJACK = 'BLACKJACK',
-  PLINKO = 'PLINKO',
-  SLOTS = 'SLOTS',
-}
-
-export enum CasinoTransactionType {
-  CHIPS_EARNED = 'CHIPS_EARNED',
-  CHIPS_BET = 'CHIPS_BET',
-  DOLLARS_WON = 'DOLLARS_WON',
-}
-
 export enum HskLevel {
   HSK1 = 1,
   HSK2 = 2,
