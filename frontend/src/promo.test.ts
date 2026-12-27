@@ -41,6 +41,15 @@ describe('promo deck', () => {
     expect(top()).toMatch(/^ami/)
   })
 
+  it('links to the source code', () => {
+    for (const name of ['GitHub', 'open source']) {
+      expect(screen.getByRole('link', { name })).toHaveAttribute(
+        'href',
+        'https://github.com/Claquettes/qika',
+      )
+    }
+  })
+
   it('@nr has no inline script or style, which the CSP would block', () => {
     const html = promo('index.html')
     expect(html).not.toMatch(/<script(?![^>]*\ssrc=)|<style|\sstyle=|\son\w+=/)

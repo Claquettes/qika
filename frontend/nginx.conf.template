@@ -56,6 +56,8 @@ server {
     }
 
     location / {
+        include /etc/nginx/security-headers.conf;
+        add_header Cache-Control "no-cache";
         try_files $uri $uri/ =404;
     }
 }

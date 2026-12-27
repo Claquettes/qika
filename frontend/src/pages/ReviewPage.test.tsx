@@ -12,6 +12,11 @@ jest.mock('../services/api', () => ({
   setAuthToken: jest.fn(),
 }))
 
+const speakMock = jest.fn()
+jest.mock('../services/speech', () => ({
+  speakChinese: (...args: unknown[]) => speakMock(...args),
+}))
+
 const teacher = { id: 'w1', simplified: '老师', pinyinTone: 'lǎoshī', meaning: 'professeur' }
 const student = { id: 'w2', simplified: '学生', pinyinTone: 'xuéshēng', meaning: 'élève' }
 
@@ -105,5 +110,69 @@ describe('ReviewPage', () => {
         rating: 'GOOD',
       }),
     )
+  })
+
+  const chooseMode = async (name: string) => {
+    await screen.findByRole('button', { name: 'Révéler la réponse' })
+    fireEvent.click(screen.getByRole('combobox', { name: 'Sens de révision' }))
+    fireEvent.click(screen.getByRole('option', { name }))
+    await screen.findByRole('button', { name: 'Révéler la réponse' })
+  }
+
+  it('@nr stays silent when the answer shows, until the button is pressed', async () => {
+    mockSession([teacher])
+    renderWithProviders(<ReviewPage />)
+    await screen.findByRole('heading', { name: 'professeur' })
+    fireEvent.click(screen.getByRole('button', { name: 'Révéler la réponse' }))
+    expect(speakMock).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Écouter 老师' }))
+    expect(speakMock.mock.lastCall![0]).toBe('老师')
+  })
+
+  it('@nr reads an audio question once, not again with the answer', async () => {
+    mockSession([teacher])
+    renderWithProviders(<ReviewPage />)
+    await chooseMode('Audio → sens')
+    expect(speakMock).toHaveBeenCalledTimes(1)
+    fireEvent.click(screen.getByRole('button', { name: 'Révéler la réponse' }))
+    expect(speakMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('switches to sentences of the chosen length, without touching the reviews', async () => {
+    mockSession([teacher])
+    const { container } = renderWithProviders(<ReviewPage />)
+    await screen.findByRole('heading', { name: 'professeur' })
+    expect(screen.queryByRole('slider')).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Phrases' }))
+    const slider = await screen.findByRole('slider', { name: /Longueur/ })
+    fireEvent.change(slider, { target: { value: '6' } })
+    expect(slider).toHaveAttribute('aria-valuetext', '6 caractères')
+    expect(localStorage.getItem('sentenceLength')).toBe('6')
+
+    expect(await screen.findByLabelText('Carte 1 sur 20')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Révéler la réponse' }))
+    const chinese = container.querySelector('.answer-zh')!.textContent!
+    expect(chinese.replace(/[，。？]/g, '')).toHaveLength(6)
+
+    // A missed sentence comes back at the end.
+    fireEvent.click(screen.getByRole('button', { name: 'Encore' }))
+    expect(screen.getByLabelText('Carte 2 sur 21')).toBeInTheDocument()
+    expect(postMock).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Mots' }))
+    expect(await screen.findByRole('heading', { name: 'professeur' })).toBeInTheDocument()
+  })
+
+  it('finishes a session of sentences with the first-try score', async () => {
+    mockSession([])
+    renderWithProviders(<ReviewPage />)
+    fireEvent.click(screen.getByRole('radio', { name: 'Phrases' }))
+    await screen.findByLabelText('Carte 1 sur 20')
+    answer('Encore')
+    for (let i = 0; i < 20; i++) answer('Bien')
+    expect(await screen.findByLabelText('19 sur 20')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Nouvelles phrases' }))
+    expect(await screen.findByLabelText('Carte 1 sur 20')).toBeInTheDocument()
   })
 })

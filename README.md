@@ -4,6 +4,7 @@ Le chinois, une carte après l'autre : une appli pour apprendre et réviser du v
 
 - Les listes HSK 1 à 6 (5 000 mots), à importer en un clic, et tes propres mots
 - Révision espacée dans cinq sens, au clavier ou au doigt
+- Phrases composées à partir d'une banque de grammaire, à la longueur de ton choix
 - Prononciation, statistiques, points et série de jours
 - Interface en français ou en anglais, thème clair ou sombre, pensée pour le téléphone
 
@@ -31,10 +32,12 @@ La page de présentation est servie sur `qika.mondomaine.fr` et l'appli sur `app
 Pour mettre à jour : `git pull`, puis `./deploy.sh`. Le script crée les secrets, sauvegarde la base,
 applique les migrations et configure nginx.
 
-Il faut Docker, nginx, les deux adresses pointées vers le serveur et un certificat d'origine Cloudflare
-qui les couvre. Le certificat gratuit de Cloudflare côté visiteur ne couvre qu'un niveau de sous-domaine :
-si `app.qika.mondomaine.fr` n'est pas pris en charge, donne une autre adresse à l'appli avec
-`./deploy.sh qika.mondomaine.fr qika-app.mondomaine.fr`.
+Il faut Docker, nginx, certbot et les deux adresses pointées vers le serveur (« DNS only » chez Cloudflare).
+Le certificat vient de Let's Encrypt et se renouvelle seul. Le script choisit un port libre et ne modifie que
+son propre fichier nginx. `./deploy.sh --containers` met à jour l'appli sans toucher à nginx.
+
+Avec le proxy Cloudflare activé, place plutôt un certificat d'origine dans `/etc/ssl/cloudflare/`. Son certificat
+gratuit ne couvre qu'un niveau de sous-domaine : `./deploy.sh qika.mondomaine.fr qika-app.mondomaine.fr`.
 
 ## Développer
 

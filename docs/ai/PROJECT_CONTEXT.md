@@ -20,6 +20,12 @@ Qika (七卡) is a Chinese vocabulary app: HSK lists, personal words, spaced rep
 - HSK lists follow HSK 2.0 (2012, six levels). `hsk.spec.ts` checks their size.
 - Regression and security tests carry `@nr`.
 
+## Sentences
+
+- Generated in the browser by `frontend/src/sentences/`: `lexicon.ts` (pinyin and HSK level), `bank.ts` (nouns with gender and classifier, verbs with the nouns they accept), `generate.ts` (structures, Chinese and French built together). Loaded on demand, no endpoint, nothing saved.
+- To add a word: one line in `lexicon.ts`, one in `bank.ts`. The tests check that both agree.
+- 我 and 你 have no known gender: structures that need a French agreement skip them.
+
 ## Data
 
 - Locally, TypeORM `synchronize` follows the entities. In production only the migrations in `modules/database/migrations` run, at startup: every entity change needs one.
@@ -30,9 +36,11 @@ Qika (七卡) is a Chinese vocabulary app: HSK lists, personal words, spaced rep
 
 - `deploy.sh SITE [APP]` on the server: `.env` with generated secrets, database backup, containers, nginx of the host. App on `app.SITE` by default.
 - Only `web` is published, on 127.0.0.1. The app and the API share one origin (`/api`), so there is no CORS in production.
-- `TRUST_PROXY_HOPS` must match the number of proxies (3 with Cloudflare), otherwise the rate limits see the wrong address.
+- `TRUST_PROXY_HOPS` must match the number of proxies (3 with the Cloudflare proxy, 2 with DNS only; `deploy.sh` sets it), otherwise the rate limits see the wrong address.
+- Production: `qika.ponton-mathi.eu` (promo) and `app.qika.ponton-mathi.eu` (app), DNS only, in `~/qika` on a server shared with other projects. That folder is a copy of the tracked files, not a git clone: `git pull` does not work there.
 
 ## Known pitfalls
 
+- Speech uses the voices of the device. Phones drop a `speak()` that follows `cancel()` at once, iOS only allows sound inside a tap, and silent mode can mute it: go through `services/speech.ts`.
 - The dev containers keep their own `node_modules`: after a dependency change, use `./start.sh`, which renews them.
 - Major versions are held back on purpose (NestJS 11, TypeORM 0.3, TypeScript). PostgreSQL stays on 16: moving up needs a dump and restore.

@@ -20,6 +20,36 @@ Une entrée par changement, pas par session. Ne jamais y écrire de secret ni de
 
 ---
 
+## 2026-12-27 — [update] Page promo : phrases et lien GitHub
+- **Branche** : feat/mobile-redesign
+- **Changement** : nouveau bloc « Des mots aux phrases », lien vers le dépôt GitHub dans l'en-tête et sur « open source ». La page est revalidée à chaque visite, pour ne pas mélanger une nouvelle page et un ancien style.
+- **Fichiers** : `frontend/promo/`, `frontend/nginx.conf.template`, `README.md`.
+- **Tests** : `promo.test.ts` (liens, aucun script ni style en ligne).
+- **Doc** : README.
+- **Sécurité** : audit complet le 2026-12-27, aucun défaut. En-têtes de sécurité conservés sur la page promo avec la consigne de cache.
+
+---
+
+## 2026-12-27 — [feature] Révision par phrases et son sur téléphone
+- **Branche** : feat/mobile-redesign
+- **Changement** : la révision propose « Mots » ou « Phrases ». Les phrases sont composées à partir d'une banque de grammaire, avec un curseur de 4 à 20 caractères et le filtre HSK ; une phrase ratée revient en fin de session, sans effet sur les révisions. La réponse n'est plus lue à voix haute quand on la révèle. Son : voix chinoise choisie explicitement, délai après une interruption, mode silencieux de l'iPhone pris en compte, message quand aucune voix n'est disponible.
+- **Fichiers** : `frontend/src/sentences/`, `components/` (ReviewCard, SentenceSession, PronunciationButton, controls), `pages/ReviewPage.tsx`, `services/speech.ts`, `store/settings.ts`, `i18n/en.ts`, `index.css`.
+- **Tests** : `generate.test.ts` (longueur, niveau, accords, particules), `speech.test.ts` et `ReviewPage.test.tsx`, dont `@nr` sur le son. 83 000 phrases contrôlées par script. Son vérifié dans Safari sur simulateur iOS 26 ; le mode silencieux reste à confirmer sur un vrai téléphone.
+- **Doc** : `PROJECT_CONTEXT.md`.
+- **Sécurité** : audit complet le 2026-12-27, aucun défaut. Aucun endpoint ni donnée envoyée ; textes affichés par React, sans HTML brut ; longueur relue de `localStorage` bornée.
+
+---
+
+## 2026-12-27 — [update] Déploiement sur un serveur partagé
+- **Branche** : feat/mobile-redesign
+- **Changement** : `deploy.sh` choisit un port libre, obtient un certificat Let's Encrypt quand il n'y a pas de certificat d'origine Cloudflare, règle le nombre de proxys en conséquence et construit les images l'une après l'autre. Option `--containers` pour ne toucher ni à nginx ni aux droits administrateur.
+- **Fichiers** : `deploy.sh`, `README.md`, `docs/ai/PROJECT_CONTEXT.md`.
+- **Tests** : script joué sur un faux serveur (ports occupés, second passage, aucune commande root), puis `--containers` sur le serveur réel. Mise en ligne complète le 2026-12-27 : certificat, redirections, en-têtes, limite de connexion avec `X-Forwarded-For` falsifié (429 au 21e essai), autres sites du serveur inchangés.
+- **Doc** : README, section déploiement.
+- **Sécurité** : audit complet le 2026-12-27, aucun défaut. Port publié sur 127.0.0.1 seulement, `.env` créé en mode 600. Reste : 3 vulnérabilités modérées dans les dépendances du serveur, déjà présentes.
+
+---
+
 ## 2026-12-26 — [update] Page promo : cartes à faire défiler
 - **Branche** : feat/mobile-redesign
 - **Changement** : les sept cartes défilent au clic, au swipe ou au clavier. Accroche courte « Simple, efficace et open source. », bloc « Ordi et mobile (PWA) » à la place de « Au bon moment ». La page s'affiche aussi en local sur `/promo/`.

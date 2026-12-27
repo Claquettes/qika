@@ -585,6 +585,62 @@ kbd {
   flex: none;
 }
 
+/* The filled part follows --value, from 0 to 1. The thumb is 22px wide. */
+.slider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  color: var(--ink-2);
+  font-size: 14px;
+}
+
+.slider input {
+  --fill: calc(11px + (100% - 22px) * var(--value));
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  height: 34px;
+  margin: 0;
+  background: linear-gradient(90deg, var(--ink) var(--fill), var(--line) var(--fill)) center / 100% 4px
+    no-repeat;
+  border-radius: 2px;
+  appearance: none;
+  cursor: pointer;
+  touch-action: pan-y;
+}
+
+.slider input::-webkit-slider-thumb {
+  width: 22px;
+  height: 22px;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 1px rgb(20 19 18 / 0.1), 0 2px 6px rgb(20 19 18 / 0.28);
+  appearance: none;
+  transition: transform 0.2s var(--out);
+}
+
+.slider input::-moz-range-thumb {
+  width: 22px;
+  height: 22px;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 1px rgb(20 19 18 / 0.1), 0 2px 6px rgb(20 19 18 / 0.28);
+}
+
+.slider input:active::-webkit-slider-thumb {
+  transform: scale(1.12);
+}
+
+.slider output {
+  min-width: 92px;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
 .switch {
   position: relative;
   flex: none;
@@ -1498,6 +1554,26 @@ li.row[data-selected] {
   color: var(--ink-2);
 }
 
+.review-options {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  flex: none;
+  height: 34px;
+  margin-bottom: 16px;
+}
+
+.review-options .segmented {
+  flex: none;
+  width: 200px;
+}
+
+.review-options .slider {
+  flex: 0 1 380px;
+  animation: fade 0.25s;
+}
+
 .review-stage {
   display: flex;
   flex: 1;
@@ -1595,6 +1671,37 @@ li.row[data-selected] {
   text-wrap: balance;
 }
 
+/* Sentences wrap between words instead of shrinking to one line. */
+.sentence .question {
+  font-size: clamp(24px, 6cqi, 36px);
+  line-height: 1.3;
+  text-wrap: balance;
+}
+
+.sentence .zh,
+.sentence .question.zh {
+  font-size: clamp(32px, 9cqi, 54px);
+  line-height: 1.4;
+  text-wrap: balance;
+  word-break: keep-all;
+}
+
+.sentence .reading {
+  flex-direction: column;
+  margin-top: 8px;
+  font-size: 18px;
+  line-height: 1.45;
+  text-wrap: balance;
+}
+
+.sentence .reading span {
+  margin-left: 0;
+}
+
+.sentence .answer-meaning {
+  font-size: 22px;
+}
+
 .answer .muted {
   margin-top: 8px;
 }
@@ -1618,9 +1725,9 @@ li.row[data-selected] {
 
 .ratings {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--count), minmax(0, 1fr));
   gap: 8px;
-  width: min(640px, 100%);
+  width: min(calc(160px * var(--count)), 100%);
 }
 
 .review-actions .ratings .button {
@@ -2483,6 +2590,24 @@ dl + .account-row {
     height: 44px;
   }
 
+  /* The slider gets a row of its own: a short one is too hard to set with a thumb. */
+  .review-options {
+    flex-wrap: wrap;
+    gap: 4px;
+    height: auto;
+    margin-bottom: 12px;
+  }
+
+  .review-options .segmented,
+  .review-options .slider {
+    flex: none;
+    width: 100%;
+  }
+
+  .slider input {
+    height: 44px;
+  }
+
   .review-count {
     right: 48px;
     left: auto;
@@ -2510,6 +2635,10 @@ dl + .account-row {
 
   .review-actions kbd {
     display: none;
+  }
+
+  .ratings {
+    width: 100%;
   }
 
   .ratings .button {

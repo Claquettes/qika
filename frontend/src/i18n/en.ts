@@ -35,6 +35,9 @@ export const en = {
   'Impossible de charger les données.': 'The data could not be loaded.',
   Réessayer: 'Try again',
   'Écouter {word}': 'Listen to {word}',
+  'Aucune voix chinoise sur cet appareil. Ajoute-la dans ses réglages de synthèse vocale.':
+    'This device has no Chinese voice. Add one in its text-to-speech settings.',
+  'Le son n’a pas pu être lu. Réessaie.': 'The sound could not be played. Try again.',
   // Sign in
   Connexion: 'Sign in',
   'Créer un compte': 'Create an account',
@@ -89,6 +92,16 @@ export const en = {
   Bien: 'Good',
   Facile: 'Easy',
   'Écoute le mot': 'Listen to the word',
+  'Écoute la phrase': 'Listen to the sentence',
+  'Type de cartes': 'Card type',
+  Phrases: 'Sentences',
+  Longueur: 'Length',
+  '{n} caractères': '{n} characters',
+  'Les phrases utilisent les mots HSK jusqu’à ce niveau. Elles ne changent pas tes révisions.':
+    'Sentences use HSK words up to this level. They do not change your reviews.',
+  'Les phrases ratées sont revenues jusqu’à ce que tu les saches.':
+    'The sentences you missed came back until you knew them.',
+  'Nouvelles phrases': 'New sentences',
   'L’entraînement libre propose aussi les cartes qui ne sont pas encore à réviser.':
     'Free practice also shows cards that are not due yet.',
   'Aucun mot ici': 'No words here',

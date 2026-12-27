@@ -5,9 +5,10 @@
 #                                                   app on app.qika.example.com
 #   ./deploy.sh qika.example.com qika-app.example.com   another address for the app
 #   ./deploy.sh                                     update, same addresses
+#   ./deploy.sh --containers [addresses]            containers only: no root, nginx untouched
 #
-# Run it from a clone of the repository. TLS uses a Cloudflare origin certificate that
-# covers both addresses, like the other sites of the server.
+# TLS: the Cloudflare origin certificate of the site if there is one in /etc/ssl/cloudflare
+# (proxied DNS), otherwise a Let's Encrypt certificate (DNS only), renewed by certbot.
 set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")"
@@ -23,14 +24,29 @@ set_env() {
   printf '%s\n%s=%s\n' "$kept" "$1" "$2" | sed '/^$/d' > .env
 }
 
+only_containers=
+if [[ "${1:-}" == --containers ]]; then
+  only_containers=1
+  shift
+fi
+port_taken() {
+  ss -tlnH "sport = :$1" | grep -q . || grep -rqsE "127\.0\.0\.1:$1([^0-9]|$)" /etc/nginx/sites-available
+}
+
 # --- Settings: the secrets are generated once, on the server -------------------
 if [[ ! -f .env ]]; then
   [[ -n "${1:-}" ]] || die "first deployment: ./deploy.sh qika.example.com"
   info "Creating .env"
+  # The server hosts other projects: first port that none of them listens on or is configured for
+  port=3030
+  while port_taken "$port"; do port=$((port + 1)); done
+  # Proxies in front of the API: nginx of the host, `web`, and Cloudflare when it is used
+  hops=2
+  if [[ -f "/etc/ssl/cloudflare/$1-origin.pem" ]]; then hops=3; fi
   (
     umask 077
-    printf 'POSTGRES_PASSWORD=%s\nJWT_SECRET=%s\nWEB_PORT=3030\nTRUST_PROXY_HOPS=3\n' \
-      "$(openssl rand -hex 24)" "$(openssl rand -hex 48)" > .env
+    printf 'POSTGRES_PASSWORD=%s\nJWT_SECRET=%s\nWEB_PORT=%s\nTRUST_PROXY_HOPS=%s\n' \
+      "$(openssl rand -hex 24)" "$(openssl rand -hex 48)" "$port" "$hops" > .env
   )
 fi
 if [[ -n "${1:-}" ]]; then
@@ -45,19 +61,10 @@ APP_HOST="$(env_value APP_HOST)"
 WEB_PORT="$(env_value WEB_PORT)"
 [[ -n "$SITE_HOST" && -n "$APP_HOST" && -n "$WEB_PORT" ]] || die "SITE_HOST, APP_HOST or WEB_PORT is missing from .env"
 
-CERT="/etc/ssl/cloudflare/$SITE_HOST-origin.pem"
-KEY="/etc/ssl/cloudflare/$SITE_HOST-origin.key"
-if ! sudo test -f "$CERT" || ! sudo test -f "$KEY"; then
-  die "no certificate. In Cloudflare, SSL/TLS > Origin Server, create one for
-  $SITE_HOST and $APP_HOST, save it as
-  $CERT
-  $KEY (chmod 600)
-and run this script again."
-fi
-
 # --- Containers: built first, so that a failure leaves the current version up --
 info "Building"
-"${COMPOSE[@]}" build --pull
+# One image at a time, to leave memory to the other projects
+for service in api web; do "${COMPOSE[@]}" build --pull "$service"; done
 if [[ -n "$("${COMPOSE[@]}" ps -q db)" ]]; then
   info "Backing up the database"
   mkdir -p backups && chmod 700 backups
@@ -68,6 +75,24 @@ info "Starting"
   "${COMPOSE[@]}" logs --tail=50 api web
   die "a service did not start, see above."
 }
+
+if [[ -n "$only_containers" ]]; then
+  info "Containers ready on 127.0.0.1:$WEB_PORT, nginx untouched"
+  exit 0
+fi
+
+# --- Certificate ---------------------------------------------------------------
+CERT="/etc/ssl/cloudflare/$SITE_HOST-origin.pem"
+KEY="/etc/ssl/cloudflare/$SITE_HOST-origin.key"
+if ! sudo test -f "$CERT" || ! sudo test -f "$KEY"; then
+  info "Let's Encrypt certificate"
+  sudo certbot certonly --nginx --non-interactive --keep-until-expiring --expand \
+    --cert-name "$SITE_HOST" -d "$SITE_HOST" -d "$APP_HOST" \
+    --deploy-hook "systemctl reload nginx" ||
+    die "no certificate. Do $SITE_HOST and $APP_HOST both point to this server?"
+  CERT="/etc/letsencrypt/live/$SITE_HOST/fullchain.pem"
+  KEY="/etc/letsencrypt/live/$SITE_HOST/privkey.pem"
+fi
 
 # --- nginx of the host ---------------------------------------------------------
 info "Writing $NGINX_CONF"

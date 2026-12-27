@@ -1,16 +1,24 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useEffectEvent, useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { EmptyState, HskFilter, SelectRow, SwitchRow } from '../components/controls'
+import {
+  EmptyState,
+  HskFilter,
+  Segmented,
+  SelectRow,
+  Slider,
+  SwitchRow,
+} from '../components/controls'
 import { Dialog } from '../components/Dialog'
 import { Icon } from '../components/Icon'
-import { PronunciationButton } from '../components/PronunciationButton'
 import { QueryStatus } from '../components/QueryStatus'
+import { ReviewCard, ReviewScore } from '../components/ReviewCard'
 import { Select } from '../components/Select'
 import { useCategories } from '../hooks/useCategories'
 import { t } from '../i18n'
+import { MAX_LENGTH, MIN_LENGTH } from '../sentences/length'
 import { api } from '../services/api'
-import { speakChinese } from '../services/speech'
+import { updateSettings, useSettings } from '../store/settings'
 import { modeLabels, ratingLabels } from '../types/review'
 import type { ReviewMode, ReviewRating } from '../types/review'
 import type { Word } from '../types/vocabulary'
@@ -18,30 +26,42 @@ import { categoryOptions, plural } from '../utils/format'
 
 type Filters = { mode: ReviewMode; categoryId: string; hskLevel: string; training: boolean }
 
-const playsAudioFirst = (mode: ReviewMode) =>
-  mode === 'CHINESE_TO_FRENCH' || mode === 'CHINESE_TO_ENGLISH' || mode === 'AUDIO_TO_MEANING'
+// The grammar bank is only loaded with the first sentence.
+const SentenceSession = lazy(() =>
+  import('../components/SentenceSession').then((m) => ({ default: m.SentenceSession })),
+)
 
 const ratings = Object.keys(ratingLabels) as ReviewRating[]
 
-function question(mode: ReviewMode, word: Word) {
-  if (mode === 'FRENCH_TO_CHINESE') return word.meaning
-  if (mode === 'PINYIN_TO_CHINESE') return word.pinyinTone
-  if (mode === 'AUDIO_TO_MEANING') return t('Écoute le mot')
-  return word.simplified
-}
+const CardSkeleton = () => (
+  <div role="status" className="card-skeleton">
+    <span className="sr-only">{t('Chargement…')}</span>
+    <i aria-hidden="true" />
+  </div>
+)
 
 export function ReviewPage() {
   const categoriesQ = useCategories()
   const [params] = useSearchParams()
   const [round, setRound] = useState(0)
   const [filtering, setFiltering] = useState(false)
+  const [sentences, setSentences] = useState(false)
+  const { sentenceLength } = useSettings()
   const [filters, setFilters] = useState<Filters>({
     mode: 'FRENCH_TO_CHINESE',
     categoryId: '',
     hskLevel: '',
     training: params.has('training'),
   })
-  const active = [filters.categoryId, filters.hskLevel, filters.training].filter(Boolean).length
+  const active = (
+    sentences ? [filters.hskLevel] : [filters.categoryId, filters.hskLevel, filters.training]
+  ).filter(Boolean).length
+  // Sentences are only translated into French.
+  const modes = Object.entries(modeLabels).filter(
+    ([mode]) => !sentences || mode !== 'CHINESE_TO_ENGLISH',
+  )
+  const mode =
+    sentences && filters.mode === 'CHINESE_TO_ENGLISH' ? 'CHINESE_TO_FRENCH' : filters.mode
 
   return (
     <div className="page review">
@@ -50,12 +70,9 @@ export function ReviewPage() {
         <Select
           className="mode-select"
           label={t('Sens de révision')}
-          value={filters.mode}
-          options={Object.entries(modeLabels).map(([mode, label]) => ({
-            value: mode,
-            label: t(label),
-          }))}
-          onChange={(mode) => setFilters({ ...filters, mode: mode as ReviewMode })}
+          value={mode}
+          options={modes.map(([value, label]) => ({ value, label: t(label) }))}
+          onChange={(value) => setFilters({ ...filters, mode: value as ReviewMode })}
         />
         <button
           type="button"
@@ -68,32 +85,81 @@ export function ReviewPage() {
           <span>{t('Filtres')}</span>
         </button>
       </header>
-      <ReviewSession
-        key={JSON.stringify([filters, round])}
-        filters={filters}
-        round={round}
-        onRestart={() => setRound(round + 1)}
-        onTrain={() => setFilters({ ...filters, training: true })}
-      />
+      <div className="review-options">
+        <Segmented
+          label={t('Type de cartes')}
+          value={sentences ? 'sentences' : 'words'}
+          options={[
+            { value: 'words', label: t('Mots') },
+            { value: 'sentences', label: t('Phrases') },
+          ]}
+          onChange={(value) => setSentences(value === 'sentences')}
+        />
+        {sentences ? (
+          <Slider
+            label={t('Longueur')}
+            min={MIN_LENGTH}
+            max={MAX_LENGTH}
+            value={sentenceLength}
+            valueLabel={t('{n} caractères', { n: sentenceLength })}
+            onChange={(value) => updateSettings({ sentenceLength: value })}
+          />
+        ) : null}
+      </div>
+      {sentences ? (
+        <Suspense
+          fallback={
+            <div className="review-stage">
+              <CardSkeleton />
+            </div>
+          }
+        >
+          <SentenceSession
+            key={JSON.stringify([mode, filters.hskLevel, sentenceLength, round])}
+            mode={mode}
+            length={sentenceLength}
+            level={filters.hskLevel ? Number(filters.hskLevel) : undefined}
+            onRestart={() => setRound(round + 1)}
+          />
+        </Suspense>
+      ) : (
+        <ReviewSession
+          key={JSON.stringify([filters, round])}
+          filters={filters}
+          round={round}
+          onRestart={() => setRound(round + 1)}
+          onTrain={() => setFilters({ ...filters, training: true })}
+        />
+      )}
       <Dialog open={filtering} title={t('Filtres')} onClose={() => setFiltering(false)}>
         <HskFilter
           value={filters.hskLevel}
           onChange={(hskLevel) => setFilters({ ...filters, hskLevel })}
         />
-        <SelectRow
-          label={t('Catégorie')}
-          value={filters.categoryId}
-          options={categoryOptions(categoriesQ.data)}
-          onChange={(categoryId) => setFilters({ ...filters, categoryId })}
-        />
-        <SwitchRow
-          label={t('Entraînement libre')}
-          checked={filters.training}
-          onChange={(training) => setFilters({ ...filters, training })}
-        />
-        <p className="muted hint">
-          {t('L’entraînement libre propose aussi les cartes qui ne sont pas encore à réviser.')}
-        </p>
+        {sentences ? (
+          <p className="muted hint">
+            {t(
+              'Les phrases utilisent les mots HSK jusqu’à ce niveau. Elles ne changent pas tes révisions.',
+            )}
+          </p>
+        ) : (
+          <>
+            <SelectRow
+              label={t('Catégorie')}
+              value={filters.categoryId}
+              options={categoryOptions(categoriesQ.data)}
+              onChange={(categoryId) => setFilters({ ...filters, categoryId })}
+            />
+            <SwitchRow
+              label={t('Entraînement libre')}
+              checked={filters.training}
+              onChange={(training) => setFilters({ ...filters, training })}
+            />
+            <p className="muted hint">
+              {t('L’entraînement libre propose aussi les cartes qui ne sont pas encore à réviser.')}
+            </p>
+          </>
+        )}
         <div className="dialog-actions">
           <button type="button" className="button primary" onClick={() => setFiltering(false)}>
             {t('Terminé')}
@@ -138,7 +204,6 @@ function ReviewSession({ filters, round, onRestart, onTrain }: SessionProps) {
 
   const cards = sessionQ.data
   const card = cards?.[index]
-  const chinese = card?.simplified
 
   const submitMut = useMutation({
     mutationFn: ({ wordId, rating }: { wordId: string; rating: ReviewRating }) =>
@@ -153,33 +218,9 @@ function ReviewSession({ filters, round, onRestart, onTrain }: SessionProps) {
     },
   })
 
-  useEffect(() => {
-    if (chinese && (revealed || playsAudioFirst(mode))) speakChinese(chinese)
-  }, [chinese, mode, revealed])
-
   const rate = (rating: ReviewRating) => {
     if (card && !submitMut.isPending) submitMut.mutate({ wordId: card.id, rating })
   }
-
-  const onKey = useEffectEvent((e: KeyboardEvent) => {
-    if (!card || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return
-    if (document.querySelector('dialog[open], [role=combobox][aria-expanded=true]')) return
-    const target = e.target instanceof Element ? e.target : null
-    if (target?.closest('input, select, textarea')) return
-    if (!revealed && (e.key === ' ' || e.key === 'Enter')) {
-      // A focused button or link already reacts to these keys.
-      if (target?.closest('button, a')) return
-      e.preventDefault()
-      setRevealed(true)
-    }
-    const rating = ratings[Number(e.key) - 1]
-    if (revealed && rating) rate(rating)
-  })
-  useEffect(() => {
-    const listener = (e: KeyboardEvent) => onKey(e)
-    window.addEventListener('keydown', listener)
-    return () => window.removeEventListener('keydown', listener)
-  }, [])
 
   if (!cards) {
     return (
@@ -187,10 +228,7 @@ function ReviewSession({ filters, round, onRestart, onTrain }: SessionProps) {
         {sessionQ.isError ? (
           <QueryStatus query={sessionQ} />
         ) : (
-          <div role="status" className="card-skeleton">
-            <span className="sr-only">{t('Chargement…')}</span>
-            <i aria-hidden="true" />
-          </div>
+          <CardSkeleton />
         )}
       </div>
     )
@@ -224,105 +262,40 @@ function ReviewSession({ filters, round, onRestart, onTrain }: SessionProps) {
   if (!card) {
     const missed = cards.length - correct
     return (
-      <div className="review-stage">
-        <div className="score">
-          <p aria-label={t('{n} sur {total}', { n: correct, total: cards.length })}>
-            {correct}
-            <span>/{cards.length}</span>
-          </p>
-          <h2>{t('Session terminée')}</h2>
-          <p className="muted">
-            {missed === 0
-              ? t('Aucune erreur, bravo.')
-              : missed === 1
-                ? t('1 carte reviendra dans un quart d’heure.')
-                : t('{cards} reviendront dans un quart d’heure.', {
-                    cards: plural(missed, 'carte'),
-                  })}
-          </p>
-        </div>
-        <div className="review-actions stacked">
-          <button type="button" className="button primary" onClick={onRestart}>
-            {t('Nouvelle session')}
-          </button>
-          <Link to="/welcome" className="button">
-            {t('Retour à l’accueil')}
-          </Link>
-        </div>
-      </div>
+      <ReviewScore
+        correct={correct}
+        total={cards.length}
+        actions={
+          <>
+            <button type="button" className="button primary" onClick={onRestart}>
+              {t('Nouvelle session')}
+            </button>
+            <Link to="/welcome" className="button">
+              {t('Retour à l’accueil')}
+            </Link>
+          </>
+        }
+      >
+        {missed === 0
+          ? t('Aucune erreur, bravo.')
+          : missed === 1
+            ? t('1 carte reviendra dans un quart d’heure.')
+            : t('{cards} reviendront dans un quart d’heure.', { cards: plural(missed, 'carte') })}
+      </ReviewScore>
     )
   }
 
-  const asksInChinese = mode === 'CHINESE_TO_FRENCH' || mode === 'CHINESE_TO_ENGLISH'
-  const canListen = revealed || playsAudioFirst(mode)
-
   return (
-    <section className="review-stage" aria-label={t('Carte')}>
-      <p className="review-count" aria-label={t('Carte {n} sur {total}', { n: index + 1, total: cards.length })}>
-        {index + 1} / {cards.length}
-      </p>
-      <div className="progress" aria-hidden="true">
-        <i style={{ '--value': (index + (revealed ? 0.5 : 0)) / cards.length }} />
-      </div>
-      <div key={card.id} className="card">
-        <h2
-          className={asksInChinese ? 'question zh' : 'question'}
-          lang={asksInChinese ? 'zh-Hans' : undefined}
-          style={asksInChinese ? { '--length': card.simplified.length } : undefined}
-        >
-          {question(mode, card)}
-        </h2>
-        <div className="answer" aria-live="polite">
-          {revealed && !asksInChinese ? (
-            <p
-              className="answer-zh zh"
-              lang="zh-Hans"
-              style={{ '--length': card.simplified.length }}
-            >
-              {card.simplified}
-            </p>
-          ) : null}
-          {canListen ? (
-            <div className="reading">
-              {revealed && mode !== 'PINYIN_TO_CHINESE' ? <span>{card.pinyinTone}</span> : null}
-              <PronunciationButton text={card.simplified} size={20} />
-            </div>
-          ) : null}
-          {revealed && mode !== 'FRENCH_TO_CHINESE' ? (
-            <p className="answer-meaning">{card.meaning}</p>
-          ) : null}
-          {revealed && card.notes ? <p className="muted">{card.notes}</p> : null}
-        </div>
-      </div>
-      <div className="review-actions">
-        {submitMut.isError ? (
-          <p role="alert" className="error">
-            {t('La réponse n’a pas été enregistrée. Réessaie.')}
-          </p>
-        ) : null}
-        {revealed ? (
-          <div className="ratings">
-            {ratings.map((rating, i) => (
-              <button
-                key={rating}
-                type="button"
-                className="button"
-                aria-keyshortcuts={String(i + 1)}
-                onClick={() => rate(rating)}
-              >
-                <i className={`dot ${rating.toLowerCase()}`} aria-hidden="true" />
-                {t(ratingLabels[rating])}
-                <kbd aria-hidden="true">{i + 1}</kbd>
-              </button>
-            ))}
-          </div>
-        ) : (
-          <button type="button" className="button primary" onClick={() => setRevealed(true)}>
-            {t('Révéler la réponse')}
-            <kbd aria-hidden="true">{t('Espace')}</kbd>
-          </button>
-        )}
-      </div>
-    </section>
+    <ReviewCard
+      card={card}
+      mode={mode}
+      index={index}
+      total={cards.length}
+      revealed={revealed}
+      ratings={ratings}
+      error={submitMut.isError ? 'La réponse n’a pas été enregistrée. Réessaie.' : undefined}
+      onReveal={() => setRevealed(true)}
+      onRate={rate}
+    />
   )
 }

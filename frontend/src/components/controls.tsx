@@ -98,6 +98,38 @@ export function SwitchRow({
   )
 }
 
+export function Slider({
+  label,
+  value,
+  min,
+  max,
+  valueLabel,
+  onChange,
+}: {
+  label: string
+  value: number
+  min: number
+  max: number
+  valueLabel: string
+  onChange: (value: number) => void
+}) {
+  return (
+    <label className="slider">
+      <span>{label}</span>
+      <input
+        type="range"
+        min={min}
+        max={max}
+        value={value}
+        aria-valuetext={valueLabel}
+        style={{ '--value': (value - min) / (max - min) }}
+        onChange={(e) => onChange(Number(e.target.value))}
+      />
+      <output aria-hidden="true">{valueLabel}</output>
+    </label>
+  )
+}
+
 export function CategoryTag({ category }: { category?: Category }) {
   if (!category) return null
   return (
