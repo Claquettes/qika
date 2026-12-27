@@ -56,3 +56,7 @@ npm run test:backend:integration  # tests de l'API, sur une base « chinois_test
 En local, la base suit les entités. En production, seules les migrations s'appliquent : après avoir modifié
 une entité, lance `npm --prefix backend run migration:generate -- src/modules/database/migrations/NomDuChangement`
 avec `DATABASE_URL` pointée sur une base à jour des migrations.
+
+## Licence
+
+[MIT](LICENSE). Les mots viennent de la liste officielle HSK 2012, vérifiée sur [hskhsk.com](https://github.com/glxxyz/hskhsk.com).

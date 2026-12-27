@@ -20,6 +20,16 @@ Une entrée par changement, pas par session. Ne jamais y écrire de secret ni de
 
 ---
 
+## 2026-12-27 — [update] Licence MIT et dépôt public
+- **Branche** : feat/mobile-redesign, fusionnée dans main
+- **Changement** : ajout de la licence MIT avant l'ouverture du dépôt.
+- **Fichiers** : `LICENSE`, `README.md`, `backend/package.json`.
+- **Tests** : aucun changement de code.
+- **Doc** : README.
+- **Sécurité** : tout l'historique git contrôlé le 2026-12-27 (fichiers, emails, adresses IP, clés, mots de passe) : aucun secret réel, seulement d'anciennes valeurs de développement, refusées en production.
+
+---
+
 ## 2026-12-27 — [update] Page promo : phrases et lien GitHub
 - **Branche** : feat/mobile-redesign
 - **Changement** : nouveau bloc « Des mots aux phrases », lien vers le dépôt GitHub dans l'en-tête et sur « open source ». La page est revalidée à chaque visite, pour ne pas mélanger une nouvelle page et un ancien style.
