@@ -10,6 +10,7 @@ import { CategoriesModule } from './modules/categories/categories.module';
 import { ChineseDictionaryModule } from './modules/chinese-dictionary/chinese-dictionary.module';
 import { getDataSourceOptions } from './modules/database/data-source';
 import { ReviewModule } from './modules/review/review.module';
+import { SpeechModule } from './modules/speech/speech.module';
 import { StatsModule } from './modules/stats/stats.module';
 import { UsersModule } from './modules/users/users.module';
 import { VocabularyModule } from './modules/vocabulary/vocabulary.module';
@@ -32,6 +33,7 @@ const isNotSignIn = (context: ExecutionContext) =>
     ChineseDictionaryModule,
     VocabularyModule,
     ReviewModule,
+    SpeechModule,
     StatsModule,
   ],
   controllers: [HealthController],

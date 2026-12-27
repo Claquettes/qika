@@ -1,14 +1,16 @@
 import { t } from '../i18n'
-import { speakChinese } from '../services/speech'
+import { speakChinese, useSpeechLoading } from '../services/speech'
 import { useToast } from '../store/toast'
 import { Icon } from './Icon'
 
 export function PronunciationButton({ text, size }: { text: string; size?: number }) {
   const toast = useToast()
+  const loading = useSpeechLoading(text)
   return (
     <button
       type="button"
       className="icon-button"
+      aria-busy={loading}
       aria-label={t('Écouter {word}', { word: text })}
       onClick={() =>
         speakChinese(text, (problem) =>

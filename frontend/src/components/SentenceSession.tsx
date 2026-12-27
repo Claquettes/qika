@@ -44,6 +44,7 @@ export function SentenceSession({ mode, length, level, onRestart }: Props) {
   return (
     <ReviewCard
       card={card}
+      upcoming={queue.slice(index + 1, index + 3)}
       mode={mode}
       index={index}
       total={queue.length}

@@ -1,0 +1,13 @@
+{
+  "name": "qika-voice",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "sherpa-onnx-node": "2.0.4"
+  }
+}

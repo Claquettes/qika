@@ -288,6 +288,7 @@ function ReviewSession({ filters, round, onRestart, onTrain }: SessionProps) {
   return (
     <ReviewCard
       card={card}
+      upcoming={cards.slice(index + 1, index + 3)}
       mode={mode}
       index={index}
       total={cards.length}

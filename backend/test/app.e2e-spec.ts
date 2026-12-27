@@ -1,3 +1,5 @@
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { Test, TestingModule } from '@nestjs/testing';
 import { JwtService } from '@nestjs/jwt';
 import { hash } from 'bcryptjs';
@@ -262,6 +264,88 @@ describe('API integration (e2e)', () => {
       expect(statuses.slice(0, 10)).toEqual(Array(10).fill(401));
       expect(statuses[10]).toBe(429);
       expect((await guess('someone@example.com')).status).toBe(401);
+    });
+  });
+
+  describe('GET /speech', () => {
+    const received: string[] = [];
+    const voice = createServer((req, res) => {
+      let body = '';
+      req.on('data', (chunk) => (body += chunk));
+      req.on('end', () => {
+        received.push(body);
+        res.statusCode = body === '坏' ? 500 : 200;
+        res.end('RIFF-sound');
+      });
+    });
+    const speak = (text?: string) =>
+      request(app.getHttpServer())
+        .get('/speech')
+        .query(text === undefined ? {} : { text })
+        .set('Authorization', `Bearer ${token}`);
+
+    beforeAll(async () => {
+      await new Promise<void>((ok) => voice.listen(0, '127.0.0.1', ok));
+      process.env.VOICE_URL = `http://127.0.0.1:${(voice.address() as AddressInfo).port}`;
+    });
+    afterAll(async () => {
+      delete process.env.VOICE_URL;
+      await new Promise((ok) => voice.close(ok));
+    });
+
+    it('returns the sound of a word or a sentence', async () => {
+      for (const text of ['茶', '卡拉OK', '昨天爸爸喝了六杯茶。']) {
+        const res = await speak(text).expect(200);
+        expect(res.headers['content-type']).toBe('audio/wav');
+        expect(res.headers['cache-control']).toMatch(/^private/);
+        expect(res.body.toString()).toBe('RIFF-sound');
+        expect(received.at(-1)).toBe(text);
+      }
+    });
+
+    it('@nr is closed to visitors without an account', async () => {
+      received.length = 0;
+      await request(app.getHttpServer()).get('/speech').query({ text: '茶' }).expect(401);
+      expect(received).toEqual([]);
+    });
+
+    it('@nr refuses long, empty or foreign texts before they reach the voice', async () => {
+      received.length = 0;
+      for (const text of [
+        undefined,
+        '',
+        'hello',
+        '茶'.repeat(61),
+        '茶<break/>',
+        '茶\n茶',
+        'http://10.0.0.1/茶',
+        '../茶',
+      ]) {
+        await speak(text).expect(400);
+      }
+      await request(app.getHttpServer())
+        .get('/speech?text=茶&text=茶'.replace(/茶/g, encodeURIComponent('茶')))
+        .set('Authorization', `Bearer ${token}`)
+        .expect(400);
+      expect(received).toEqual([]);
+    });
+
+    it('@nr answers 503 without details when the voice is broken or absent', async () => {
+      const broken = await speak('坏').expect(503);
+      // A failure kept by the phone would mute the word for a month.
+      expect(broken.headers['cache-control'] ?? '').not.toMatch(/max-age/);
+      expect(JSON.stringify(broken.body)).not.toMatch(/127\.0\.0\.1|500/);
+      const url = process.env.VOICE_URL;
+      delete process.env.VOICE_URL;
+      await speak('茶').expect(503);
+      process.env.VOICE_URL = url;
+    });
+
+    it('@nr limits how much one visitor can ask for', async () => {
+      const statuses: number[] = [];
+      for (let i = 0; i < 61; i += 1) statuses.push((await speak('茶')).status);
+      expect(statuses[0]).toBe(200);
+      expect(statuses.at(-1)).toBe(429);
     });
   });
 });

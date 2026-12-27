@@ -2,7 +2,7 @@ import { useEffect, useEffectEvent } from 'react'
 import type { ReactNode } from 'react'
 import { t } from '../i18n'
 import type { Text } from '../i18n'
-import { speakChinese } from '../services/speech'
+import { cancelSpeech, prepareSpeech, speakChinese } from '../services/speech'
 import type { ReviewMode, ReviewRating } from '../types/review'
 import { ratingLabels } from '../types/review'
 import { PronunciationButton } from './PronunciationButton'
@@ -19,6 +19,8 @@ export type CardContent = {
 
 type Props = {
   card: CardContent
+  /** The next cards: their sound is prepared while this one is on screen. */
+  upcoming: CardContent[]
   mode: ReviewMode
   index: number
   total: number
@@ -44,6 +46,7 @@ function Chinese({ card }: { card: CardContent }) {
 
 export function ReviewCard({
   card,
+  upcoming,
   mode,
   index,
   total,
@@ -58,9 +61,17 @@ export function ReviewCard({
   const chinese = card.simplified
   const kind = card.words ? ' sentence' : ''
 
+  const prepareNext = useEffectEvent(() => {
+    for (const { simplified } of upcoming) prepareSpeech(simplified)
+  })
+
   // Only the question is read aloud. The answer waits for the button.
   useEffect(() => {
     if (playsFirst) speakChinese(chinese)
+    // Ready before the tap: iPhones only start a sound inside it.
+    else prepareSpeech(chinese)
+    prepareNext()
+    return cancelSpeech
   }, [chinese, playsFirst])
 
   const onKey = useEffectEvent((e: KeyboardEvent) => {

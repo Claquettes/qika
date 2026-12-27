@@ -64,7 +64,7 @@ WEB_PORT="$(env_value WEB_PORT)"
 # --- Containers: built first, so that a failure leaves the current version up --
 info "Building"
 # One image at a time, to leave memory to the other projects
-for service in api web; do "${COMPOSE[@]}" build --pull "$service"; done
+for service in api voice web; do "${COMPOSE[@]}" build --pull "$service"; done
 if [[ -n "$("${COMPOSE[@]}" ps -q db)" ]]; then
   info "Backing up the database"
   mkdir -p backups && chmod 700 backups
@@ -72,7 +72,7 @@ if [[ -n "$("${COMPOSE[@]}" ps -q db)" ]]; then
 fi
 info "Starting"
 "${COMPOSE[@]}" up -d --remove-orphans --wait || {
-  "${COMPOSE[@]}" logs --tail=50 api web
+  "${COMPOSE[@]}" logs --tail=50 api voice web
   die "a service did not start, see above."
 }
 

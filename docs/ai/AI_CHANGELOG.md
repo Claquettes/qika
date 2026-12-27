@@ -20,6 +20,16 @@ Une entrée par changement, pas par session. Ne jamais y écrire de secret ni de
 
 ---
 
+## 2026-12-28 — [bug] Son sur iPhone : la voix vient du serveur
+- **Branche** : main
+- **Changement** : la voix intégrée de Safari restait muette sur iPhone. Les mots et les phrases sont maintenant lus par un service vocal du serveur et joués comme un fichier audio, chargé avant l'appui (carte en cours et deux suivantes). Le bouton pulse tant que le son n'est pas prêt. La voix de l'appareil sert de secours.
+- **Fichiers** : `voice/`, `backend/src/modules/speech/`, `backend/src/app.module.ts`, `frontend/src/services/speech.ts`, `frontend/src/components/`, `frontend/src/pages/ReviewPage.tsx`, `frontend/security-headers.conf`, `docker-compose.yml`, `docker-compose.prod.yml`, `deploy.sh`, `package.json`.
+- **Tests** : `voice/*.test.js` (file d'attente, mémoire, tailles, panne), `app.e2e-spec.ts` (sans compte, textes refusés, limite de débit, voix en panne), `speech.test.ts` (lecture dans l'appui, dernier texte demandé, attente, secours). Lecture contrôlée dans Safari sur iPhone simulé avec la CSP de production.
+- **Doc** : README, `PROJECT_CONTEXT.md`.
+- **Sécurité** : audit complet le 2026-12-28. Un défaut corrigé avant livraison : une panne de la voix aurait été gardée un mois en cache par le téléphone (test `@nr` sur `Cache-Control`). Service vocal sans port publié, sur un réseau interne, sans droits, limité en mémoire et en processeur ; accès réservé aux comptes, texte chinois de 60 caractères au plus, 60 demandes par minute (tests `@nr`). Restent des alertes modérées de `npm audit` : typeorm côté serveur (déjà connues) et outils de test.
+
+---
+
 ## 2026-12-27 — [update] Licence MIT et dépôt public
 - **Branche** : feat/mobile-redesign, fusionnée dans main
 - **Changement** : ajout de la licence MIT avant l'ouverture du dépôt.

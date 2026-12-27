@@ -26,6 +26,12 @@ Qika (七卡) is a Chinese vocabulary app: HSK lists, personal words, spaced rep
 - To add a word: one line in `lexicon.ts`, one in `bank.ts`. The tests check that both agree.
 - 我 and 你 have no known gender: structures that need a French agreement skip them.
 
+## Voice
+
+- `voice/`: a container that turns a text into a WAV file (Kokoro through sherpa-onnx, voice 57, chosen by ear by the owner). The model is downloaded at build time and pinned by its checksum. The image is Debian: the engine needs glibc.
+- Never published: only the API reaches it, through `GET /speech` (signed-in accounts, Chinese only, 60 characters, 60 requests a minute). It speaks one text at a time, with a bounded queue and a bounded memory cache, and never logs a text.
+- MeloTTS and Piper Chaowen were tried and dropped: single words were too faint or unclear.
+
 ## Data
 
 - Locally, TypeORM `synchronize` follows the entities. In production only the migrations in `modules/database/migrations` run, at startup: every entity change needs one.
@@ -41,6 +47,6 @@ Qika (七卡) is a Chinese vocabulary app: HSK lists, personal words, spaced rep
 
 ## Known pitfalls
 
-- Speech uses the voices of the device. Phones drop a `speak()` that follows `cancel()` at once, iOS only allows sound inside a tap, and silent mode can mute it: go through `services/speech.ts`.
+- Sound goes through `services/speech.ts`. iOS only starts it inside a tap: load the clip beforehand with `prepareSpeech()`, and keep the single `<audio>` element, which stays allowed once a tap has started it. The voice of the device is only a fallback: it can stay mute on iPhones without any error.
 - The dev containers keep their own `node_modules`: after a dependency change, use `./start.sh`, which renews them.
 - Major versions are held back on purpose (NestJS 11, TypeORM 0.3, TypeScript). PostgreSQL stays on 16: moving up needs a dump and restore.

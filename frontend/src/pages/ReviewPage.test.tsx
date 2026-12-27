@@ -13,7 +13,11 @@ jest.mock('../services/api', () => ({
 }))
 
 const speakMock = jest.fn()
+const prepareMock = jest.fn()
 jest.mock('../services/speech', () => ({
+  cancelSpeech: jest.fn(),
+  prepareSpeech: (...args: unknown[]) => prepareMock(...args),
+  useSpeechLoading: () => false,
   speakChinese: (...args: unknown[]) => speakMock(...args),
 }))
 
@@ -136,6 +140,13 @@ describe('ReviewPage', () => {
     expect(speakMock).toHaveBeenCalledTimes(1)
     fireEvent.click(screen.getByRole('button', { name: 'Révéler la réponse' }))
     expect(speakMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('prepares the sound of this card and of the next ones', async () => {
+    mockSession([teacher, { ...teacher, id: 'w2', simplified: '学生' }])
+    renderWithProviders(<ReviewPage />)
+    await screen.findByRole('heading', { name: 'professeur' })
+    expect(prepareMock.mock.calls.map(([text]) => text as string)).toEqual(['老师', '学生'])
   })
 
   it('switches to sentences of the chosen length, without touching the reviews', async () => {

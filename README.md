@@ -5,7 +5,7 @@ Le chinois, une carte après l'autre : une appli pour apprendre et réviser du v
 - Les listes HSK 1 à 6 (5 000 mots), à importer en un clic, et tes propres mots
 - Révision espacée dans cinq sens, au clavier ou au doigt
 - Phrases composées à partir d'une banque de grammaire, à la longueur de ton choix
-- Prononciation, statistiques, points et série de jours
+- Prononciation des mots et des phrases, statistiques, points et série de jours
 - Interface en français ou en anglais, thème clair ou sombre, pensée pour le téléphone
 
 ## Démarrer
@@ -46,10 +46,11 @@ gratuit ne couvre qu'un niveau de sous-domaine : `./deploy.sh qika.mondomaine.fr
 | `backend/` | API NestJS, TypeORM, PostgreSQL |
 | `frontend/` | Appli React, Vite, React Query |
 | `frontend/promo/` | Page de présentation |
+| `voice/` | Synthèse vocale, joignable par l'API seulement |
 | `docs/` | Maquettes et journal des changements |
 
 ```bash
-npm test                          # tests unitaires, serveur et interface
+npm test                          # tests unitaires, serveur, interface et voix
 npm run test:backend:integration  # tests de l'API, sur une base « chinois_test » à créer
 ```
 
@@ -60,3 +61,4 @@ avec `DATABASE_URL` pointée sur une base à jour des migrations.
 ## Licence
 
 [MIT](LICENSE). Les mots viennent de la liste officielle HSK 2012, vérifiée sur [hskhsk.com](https://github.com/glxxyz/hskhsk.com).
+La voix est celle de [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M-v1.1-zh) (Apache 2.0), lue par [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (Apache 2.0).

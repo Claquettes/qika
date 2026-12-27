@@ -1,3 +1,6 @@
+import { useSyncExternalStore } from 'react'
+import { api } from './api'
+
 /** Kept here: some browsers drop an utterance that nothing references. */
 let current: SpeechSynthesisUtterance | null = null
 let timer: ReturnType<typeof setTimeout> | undefined
@@ -20,8 +23,8 @@ function playInSilentMode() {
 
 export type SpeechProblem = 'no-voice' | 'failed'
 
-/** Reads a text aloud. `onProblem` tells why nothing was heard, when the browser knows. */
-export function speakChinese(text: string, onProblem?: (problem: SpeechProblem) => void) {
+/** The voice of the device, when the server has none to offer. */
+function speakWithDevice(text: string, onProblem?: (problem: SpeechProblem) => void) {
   if (!('speechSynthesis' in window)) {
     onProblem?.('no-voice')
     return
@@ -44,7 +47,6 @@ export function speakChinese(text: string, onProblem?: (problem: SpeechProblem) 
   }
   current = utterance
 
-  playInSilentMode()
   const speak = () => {
     if (current !== utterance) return
     synth.resume()
@@ -59,4 +61,108 @@ export function speakChinese(text: string, onProblem?: (problem: SpeechProblem) 
   } else {
     speak()
   }
+}
+
+const MAX_CLIPS = 60
+const clips = new Map<string, { url?: string; loading: Promise<string> }>()
+
+function clipOf(text: string) {
+  const known = clips.get(text)
+  if (known) return known
+  const clip: { url?: string; loading: Promise<string> } = {
+    loading: api
+      .get<Blob>('/speech', { params: { text }, responseType: 'blob' })
+      .then(({ data }) => (clip.url = URL.createObjectURL(data))),
+  }
+  clip.loading.catch(() => clips.delete(text))
+  clips.set(text, clip)
+  if (clips.size > MAX_CLIPS) {
+    const [oldest, { url }] = clips.entries().next().value!
+    clips.delete(oldest)
+    if (url) URL.revokeObjectURL(url)
+  }
+  return clip
+}
+
+/** Loads a text that is likely to be played soon. */
+export function prepareSpeech(text: string) {
+  void clipOf(text)
+}
+
+// One player for the whole app: once a tap has started it, iOS lets it go on with other sounds.
+let player: HTMLAudioElement | undefined
+let silence: string | undefined
+// The text to play as soon as it arrives.
+let awaited = ''
+const listeners = new Set<() => void>()
+
+function awaitSpeech(text: string) {
+  awaited = text
+  for (const listener of listeners) listener()
+}
+
+function subscribe(listener: () => void) {
+  listeners.add(listener)
+  return () => void listeners.delete(listener)
+}
+
+/** Whether this text has been asked for and is not heard yet. */
+export const useSpeechLoading = (text: string) =>
+  useSyncExternalStore(subscribe, () => awaited === text)
+
+/** Gives up on a sound that has not started. */
+export const cancelSpeech = () => awaitSpeech('')
+
+/** A few milliseconds of nothing, to start the player inside the tap. */
+function silentClip() {
+  const wav = new DataView(new ArrayBuffer(44 + 800))
+  const write = (at: number, text: string) =>
+    [...text].forEach((c, i) => wav.setUint8(at + i, c.charCodeAt(0)))
+  write(0, 'RIFF')
+  wav.setUint32(4, 36 + 800, true)
+  write(8, 'WAVEfmt ')
+  wav.setUint32(16, 16, true)
+  wav.setUint16(20, 1, true)
+  wav.setUint16(22, 1, true)
+  wav.setUint32(24, 8000, true)
+  wav.setUint32(28, 16000, true)
+  wav.setUint16(32, 2, true)
+  wav.setUint16(34, 16, true)
+  write(36, 'data')
+  wav.setUint32(40, 800, true)
+  return URL.createObjectURL(new Blob([wav.buffer], { type: 'audio/wav' }))
+}
+
+/** Reads a text aloud. `onProblem` tells why nothing was heard, when the browser knows. */
+export function speakChinese(text: string, onProblem?: (problem: SpeechProblem) => void) {
+  player ??= new Audio()
+  const audio = player
+  const play = (url: string) => {
+    audio.src = url
+    return audio.play()
+  }
+  const failed = (error: unknown) => {
+    // Another sound took over, or the browser wants a tap first.
+    if (error instanceof DOMException && /Abort|NotAllowed/.test(error.name)) return
+    onProblem?.('failed')
+  }
+
+  playInSilentMode()
+  const clip = clipOf(text)
+  if (clip.url) {
+    cancelSpeech()
+    play(clip.url).catch(failed)
+    return
+  }
+  awaitSpeech(text)
+  play((silence ??= silentClip())).catch(() => {})
+  const arrived = (then: () => void) => {
+    if (awaited !== text) return
+    cancelSpeech()
+    then()
+  }
+  clip.loading.then(
+    (url) => arrived(() => void play(url).catch(failed)),
+    () => arrived(() => speakWithDevice(text, onProblem)),
+  )
 }
