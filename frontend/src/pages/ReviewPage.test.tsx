@@ -1,5 +1,6 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { ReviewPage } from './ReviewPage'
+import { updateSettings } from '../store/settings'
 import { renderWithProviders } from '../test/renderWithProviders'
 
 const getMock = jest.fn()
@@ -37,6 +38,7 @@ const answer = (label: string) => {
 describe('ReviewPage', () => {
   beforeEach(() => {
     jest.resetAllMocks()
+    updateSettings({ playAnswer: true })
     postMock.mockResolvedValue({ data: {} })
   })
 
@@ -123,7 +125,17 @@ describe('ReviewPage', () => {
     await screen.findByRole('button', { name: 'Révéler la réponse' })
   }
 
-  it('@nr stays silent when the answer shows, until the button is pressed', async () => {
+  it('reads a Chinese answer aloud, inside the tap that reveals it', async () => {
+    mockSession([teacher])
+    renderWithProviders(<ReviewPage />)
+    await screen.findByRole('heading', { name: 'professeur' })
+    expect(speakMock).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Révéler la réponse' }))
+    expect(speakMock.mock.calls).toEqual([['老师']])
+  })
+
+  it('@nr stays silent when the answer shows, if the setting says so', async () => {
+    updateSettings({ playAnswer: false })
     mockSession([teacher])
     renderWithProviders(<ReviewPage />)
     await screen.findByRole('heading', { name: 'professeur' })

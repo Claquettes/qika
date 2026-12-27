@@ -20,6 +20,16 @@ Une entrée par changement, pas par session. Ne jamais y écrire de secret ni de
 
 ---
 
+## 2026-12-28 — [update] Lecture automatique de la réponse, avec un réglage
+- **Branche** : main
+- **Changement** : quand la réponse est en chinois, elle est lue dès qu'on la révèle ; « Lire la réponse à voix haute » dans les paramètres permet de le couper (activé par défaut). Un son que l'iPhone refuse de lancer seul, comme la question de la première carte, part à l'appui suivant.
+- **Fichiers** : `frontend/src/components/ReviewCard.tsx`, `frontend/src/services/speech.ts`, `frontend/src/store/settings.ts`, `frontend/src/pages/SettingsPage.tsx`, `frontend/src/i18n/en.ts`.
+- **Tests** : `ReviewPage.test.tsx` (le silence à la révélation, voulu au départ, dépend maintenant du réglage), `speech.test.ts` (son refusé puis joué à l'appui, oublié si la carte change). Vérifié dans Safari sur iPhone simulé.
+- **Doc** : `PROJECT_CONTEXT.md`.
+- **Sécurité** : audit complet le 2026-12-28, aucun défaut. Interface seulement : aucune route, donnée ni dépendance nouvelle.
+
+---
+
 ## 2026-12-28 — [bug] Son sur iPhone : la voix vient du serveur
 - **Branche** : main
 - **Changement** : la voix intégrée de Safari restait muette sur iPhone. Les mots et les phrases sont maintenant lus par un service vocal du serveur et joués comme un fichier audio, chargé avant l'appui (carte en cours et deux suivantes). Le bouton pulse tant que le son n'est pas prêt. La voix de l'appareil sert de secours.

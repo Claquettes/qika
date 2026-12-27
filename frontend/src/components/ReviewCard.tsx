@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import { t } from '../i18n'
 import type { Text } from '../i18n'
 import { cancelSpeech, prepareSpeech, speakChinese } from '../services/speech'
+import { useSettings } from '../store/settings'
 import type { ReviewMode, ReviewRating } from '../types/review'
 import { ratingLabels } from '../types/review'
 import { PronunciationButton } from './PronunciationButton'
@@ -56,6 +57,7 @@ export function ReviewCard({
   onReveal,
   onRate,
 }: Props) {
+  const { playAnswer } = useSettings()
   const inChinese = asksInChinese(mode)
   const playsFirst = inChinese || mode === 'AUDIO_TO_MEANING'
   const chinese = card.simplified
@@ -65,7 +67,7 @@ export function ReviewCard({
     for (const { simplified } of upcoming) prepareSpeech(simplified)
   })
 
-  // Only the question is read aloud. The answer waits for the button.
+  // A Chinese question is read aloud at once, a Chinese answer when it is revealed.
   useEffect(() => {
     if (playsFirst) speakChinese(chinese)
     // Ready before the tap: iPhones only start a sound inside it.
@@ -73,6 +75,11 @@ export function ReviewCard({
     prepareNext()
     return cancelSpeech
   }, [chinese, playsFirst])
+
+  const reveal = () => {
+    if (!playsFirst && playAnswer) speakChinese(chinese)
+    onReveal()
+  }
 
   const onKey = useEffectEvent((e: KeyboardEvent) => {
     if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return
@@ -83,7 +90,7 @@ export function ReviewCard({
       // A focused button or link already reacts to these keys.
       if (target?.closest('button, a')) return
       e.preventDefault()
-      onReveal()
+      reveal()
     }
     const rating = ratings[Number(e.key) - 1]
     if (revealed && rating) onRate(rating)
@@ -163,7 +170,7 @@ export function ReviewCard({
             ))}
           </div>
         ) : (
-          <button type="button" className="button primary" onClick={onReveal}>
+          <button type="button" className="button primary" onClick={reveal}>
             {t('Révéler la réponse')}
             <kbd aria-hidden="true">{t('Espace')}</kbd>
           </button>

@@ -47,6 +47,6 @@ Qika (七卡) is a Chinese vocabulary app: HSK lists, personal words, spaced rep
 
 ## Known pitfalls
 
-- Sound goes through `services/speech.ts`. iOS only starts it inside a tap: load the clip beforehand with `prepareSpeech()`, and keep the single `<audio>` element, which stays allowed once a tap has started it. The voice of the device is only a fallback: it can stay mute on iPhones without any error.
+- Sound goes through `services/speech.ts`. iOS only starts it inside a tap: load the clip beforehand with `prepareSpeech()`, and keep the single `<audio>` element, which stays allowed once a tap has started it. A sound refused outside a tap is played by the next one. The voice of the device is only a fallback: it can stay mute on iPhones without any error.
 - The dev containers keep their own `node_modules`: after a dependency change, use `./start.sh`, which renews them.
 - Major versions are held back on purpose (NestJS 11, TypeORM 0.3, TypeScript). PostgreSQL stays on 16: moving up needs a dump and restore.

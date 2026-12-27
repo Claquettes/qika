@@ -81,6 +81,38 @@ describe('sound of the server', () => {
     expect(played).toHaveLength(1)
   })
 
+  it('@nr plays with the next tap what the phone refused outside a tap', async () => {
+    prepareSpeech('refus')
+    await settle()
+    const refusal = jest
+      .spyOn(HTMLMediaElement.prototype, 'play')
+      .mockRejectedValueOnce(new DOMException('', 'NotAllowedError'))
+    const onProblem = jest.fn()
+    speakChinese('refus', onProblem)
+    await settle()
+    expect(played).toHaveLength(0)
+    document.body.click()
+    expect(played).toHaveLength(1)
+    document.body.click()
+    expect(played).toHaveLength(1)
+    expect(onProblem).not.toHaveBeenCalled()
+    refusal.mockRestore()
+  })
+
+  it('forgets a refused sound when the card changes', async () => {
+    prepareSpeech('passé')
+    await settle()
+    const refusal = jest
+      .spyOn(HTMLMediaElement.prototype, 'play')
+      .mockRejectedValueOnce(new DOMException('', 'NotAllowedError'))
+    speakChinese('passé')
+    await settle()
+    cancelSpeech()
+    document.body.click()
+    expect(played).toHaveLength(0)
+    refusal.mockRestore()
+  })
+
   it('asks again after a failure', async () => {
     getMock.mockRejectedValueOnce(new Error('503'))
     prepareSpeech('再')

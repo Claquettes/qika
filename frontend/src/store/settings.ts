@@ -3,8 +3,14 @@ import { MAX_LENGTH, MIN_LENGTH } from '../sentences/length'
 
 export type Language = 'fr' | 'en'
 export type Theme = 'light' | 'dark' | 'system'
-/** `sentenceLength`: in Chinese characters. */
-type Settings = { language: Language; theme: Theme; sentenceLength: number }
+type Settings = {
+  language: Language
+  theme: Theme
+  /** In Chinese characters. */
+  sentenceLength: number
+  /** Reads a Chinese answer aloud when it is revealed. */
+  playAnswer: boolean
+}
 
 const THEME_COLOR = { light: '#ffffff', dark: '#191919' }
 const listeners = new Set<() => void>()
@@ -17,6 +23,7 @@ const read = (): Settings => {
     language: localStorage.getItem('language') === 'en' ? 'en' : 'fr',
     theme: theme === 'light' || theme === 'dark' ? theme : 'system',
     sentenceLength: length >= MIN_LENGTH && length <= MAX_LENGTH ? Math.round(length) : 8,
+    playAnswer: localStorage.getItem('playAnswer') !== 'false',
   }
 }
 

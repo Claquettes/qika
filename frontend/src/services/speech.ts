@@ -111,7 +111,19 @@ export const useSpeechLoading = (text: string) =>
   useSyncExternalStore(subscribe, () => awaited === text)
 
 /** Gives up on a sound that has not started. */
-export const cancelSpeech = () => awaitSpeech('')
+export function cancelSpeech() {
+  blocked = undefined
+  awaitSpeech('')
+}
+
+// A sound asked for outside a tap, which iOS refused: the next tap plays it.
+let blocked: (() => void) | undefined
+
+function playBlocked() {
+  const play = blocked
+  blocked = undefined
+  play?.()
+}
 
 /** A few milliseconds of nothing, to start the player inside the tap. */
 function silentClip() {
@@ -142,9 +154,14 @@ export function speakChinese(text: string, onProblem?: (problem: SpeechProblem) 
     return audio.play()
   }
   const failed = (error: unknown) => {
-    // Another sound took over, or the browser wants a tap first.
-    if (error instanceof DOMException && /Abort|NotAllowed/.test(error.name)) return
-    onProblem?.('failed')
+    const name = error instanceof DOMException ? error.name : ''
+    if (name === 'NotAllowedError') {
+      blocked = () => speakChinese(text, onProblem)
+      document.addEventListener('click', playBlocked, { once: true, capture: true })
+    } else if (name !== 'AbortError') {
+      // An abort only means that another sound took over.
+      onProblem?.('failed')
+    }
   }
 
   playInSilentMode()
@@ -155,7 +172,7 @@ export function speakChinese(text: string, onProblem?: (problem: SpeechProblem) 
     return
   }
   awaitSpeech(text)
-  play((silence ??= silentClip())).catch(() => {})
+  play((silence ??= silentClip())).catch(failed)
   const arrived = (then: () => void) => {
     if (awaited !== text) return
     cancelSpeech()

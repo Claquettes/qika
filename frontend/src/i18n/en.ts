@@ -224,6 +224,8 @@ export const en = {
   'Le prénom n’a pas pu être enregistré.': 'The first name could not be saved.',
   Langue: 'Language',
   Thème: 'Theme',
+  Son: 'Sound',
+  'Lire la réponse à voix haute': 'Read the answer aloud',
   Clair: 'Light',
   Sombre: 'Dark',
   Système: 'System',

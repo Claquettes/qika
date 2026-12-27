@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Segmented } from '../components/controls'
+import { Segmented, SwitchRow } from '../components/controls'
 import { Icon } from '../components/Icon'
 import { QueryStatus } from '../components/QueryStatus'
 import { useMe } from '../hooks/useAccount'
@@ -15,7 +15,7 @@ import { useToast } from '../store/toast'
 
 export function SettingsPage() {
   const isMobile = useIsMobile()
-  const { language, theme } = useSettings()
+  const { language, theme, playAnswer } = useSettings()
   const meQ = useMe()
 
   return (
@@ -55,6 +55,14 @@ export function SettingsPage() {
             { value: 'system', label: t('Système') },
           ]}
           onChange={(value) => updateSettings({ theme: value as Theme })}
+        />
+      </section>
+      <section>
+        <h2>{t('Son')}</h2>
+        <SwitchRow
+          label={t('Lire la réponse à voix haute')}
+          checked={playAnswer}
+          onChange={(checked) => updateSettings({ playAnswer: checked })}
         />
       </section>
     </div>
