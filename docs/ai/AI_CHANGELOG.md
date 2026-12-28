@@ -20,6 +20,15 @@ Une entrée par changement, pas par session. Ne jamais y écrire de secret ni de
 
 ---
 
+## 2026-12-28 — [update] Réglages d'outils locaux hors du dépôt
+- **Branche** : main, feat/mobile-redesign, feat/vocabulary
+- **Changement** : les réglages d'outils locaux sont ignorés par git et retirés de l'historique. Les identifiants de commit changent : une ancienne copie du dépôt doit être reclonée.
+- **Fichiers** : `.gitignore`.
+- **Tests** : aucun changement de code.
+- **Sécurité** : audit complet le 2026-12-28, aucun défaut. Aucun secret ni adresse de serveur trouvé dans l'historique.
+
+---
+
 ## 2026-12-28 — [update] Lecture automatique de la réponse, avec un réglage
 - **Branche** : main
 - **Changement** : quand la réponse est en chinois, elle est lue dès qu'on la révèle ; « Lire la réponse à voix haute » dans les paramètres permet de le couper (activé par défaut). Un son que l'iPhone refuse de lancer seul, comme la question de la première carte, part à l'appui suivant.
